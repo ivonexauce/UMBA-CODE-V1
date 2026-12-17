@@ -131,8 +131,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/anomalyco/opencode"
+    "url": "https://github.com/ivonexauce/UMBA-CODE-V1"
   },
+  "author": "ivonexauce",
   "license": "MIT",
   "prettier": {
     "semi": false,

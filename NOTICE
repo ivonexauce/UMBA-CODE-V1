@@ -1,7 +1,7 @@
 UMBA CODE
 =========
 
-UMBA CODE is an independent distribution maintained by UMBA Consulting Engineers.
+UMBA CODE is an independent distribution maintained by ivonexauce (UMBA CODE).
 It is built on the open-source OpenCode project and is not affiliated with,
 sponsored by, or endorsed by the OpenCode team or Anomaly Innovations.
 
@@ -9,11 +9,16 @@ Upstream OpenCode
 -----------------
 Source: https://github.com/anomalyco/opencode
 License: MIT (see LICENSE)
-Copyright (c) OpenCode contributors
+Copyright (c) 2025 opencode
 
 UMBA CODE preserves the upstream MIT license and copyright notice. The coding
 engine (CLI, TUI, server, core, SDK, plugins, desktop) is minimally rebranded;
 branding changes are enumerated in docs/BRANDING_CHANGES.md.
+
+UMBA CODE modifications and additions
+-------------------------------------
+Copyright (c) 2026 ivonexauce (UMBA CODE)
+Released under the MIT License (see LICENSE).
 
 SaaS foundation (external, not vendored into this source tree)
 --------------------------------------------------------------

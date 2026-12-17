@@ -3,7 +3,7 @@
 ## Source and history
 
 - Upstream repository: `https://github.com/anomalyco/opencode` (default branch `dev`)
-- License: MIT (`LICENSE`, copyright OpenCode contributors); attribution is preserved in `LICENSE` and `NOTICE`
+- License: MIT (root `LICENSE` adds `Copyright (c) 2026 ivonexauce (UMBA CODE)` and preserves the upstream `Copyright (c) 2025 opencode` notice; see also `NOTICE`)
 - Upstream commit used as HEAD at import: `e5d6b2769452a1043975da2828190c829e465f56` (`chore(desktop): bump rune pin to 6c45abd088 (#72280)`)
 - Upstream base commit recorded during provenance checks: `297acbc9a6fc51a54fa0cf38cca8b8b9f32c52ba`
 - Published `main` on `origin` (`https://github.com/ivonexauce/UMBA-CODE-V1`) is a clean, single-root history containing only the focused, incremental UMBA CODE commits authored by `ivonexauce`, starting from the upstream `dev` source tree at the pinned commit above. Upstream commit objects are not part of the published history.

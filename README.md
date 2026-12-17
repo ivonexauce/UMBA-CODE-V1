@@ -81,7 +81,7 @@ The gateway configures each workspace's engine with a `backai` provider (`@openc
 
 ## License and attribution
 
-UMBA CODE is distributed under the MIT License. The coding engine is derived from [OpenCode](https://github.com/anomalyco/opencode) (MIT, Copyright (c) OpenCode contributors) — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). The SaaS foundation is [BackAI](https://github.com/Agent-Field/BackAI) (Apache-2.0), fetched at a pinned commit and kept outside the OpenCode source tree.
+UMBA CODE is distributed under the MIT License — Copyright (c) 2026 ivonexauce (UMBA CODE), with the upstream OpenCode copyright notice `Copyright (c) 2025 opencode` preserved in [`LICENSE`](LICENSE). See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). The coding engine includes code derived from [OpenCode](https://github.com/anomalyco/opencode) (MIT). The SaaS foundation is [BackAI](https://github.com/Agent-Field/BackAI) (Apache-2.0), fetched at a pinned commit and kept outside the OpenCode source tree.
 
 ## Upstream
 

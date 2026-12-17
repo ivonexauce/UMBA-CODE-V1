@@ -1,0 +1,22 @@
+{
+  "name": "UMBA CODE Console",
+  "short_name": "UMBA CODE",
+  "description": "UMBA CODE engineering console",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#131010",
+  "theme_color": "#131010",
+  "icons": [
+    {
+      "src": "/assets/mark-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

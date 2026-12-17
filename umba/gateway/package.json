@@ -1,0 +1,12 @@
+{
+  "name": "umba-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "UMBA CODE gateway: BackAI-authenticated control plane and OpenCode engine proxy",
+  "scripts": {
+    "start": "bun run src/server.ts",
+    "dev": "bun run --watch src/server.ts",
+    "test": "bun test"
+  }
+}

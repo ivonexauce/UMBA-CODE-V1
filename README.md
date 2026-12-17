@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-    <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-    <img src=".github/assets/logo-ornate-light.svg" alt="UMBA CODE">
+    <source srcset=".github/assets/logo-ornate-dark.png" media="(prefers-color-scheme: dark)">
+    <source srcset=".github/assets/logo-ornate-light.png" media="(prefers-color-scheme: light)">
+    <img src=".github/assets/logo-ornate-light.png" alt="UMBA CODE">
   </picture>
 </p>
 

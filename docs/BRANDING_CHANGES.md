@@ -18,7 +18,7 @@ The supplied UMBA lion mark was recolored to the OpenCode identity palette and c
 Source SVG pairs:
 
 - `packages/identity/mark.svg` (512×512, dark background `#131010`, base `#FDFCFC`) and `packages/identity/mark-light.svg` (light background `#FDFCFC`, base `#17181C`); both have `<title>UMBA CODE</title>` and `aria-label="UMBA CODE"`.
-- `.github/assets/logo-ornate-dark.svg` and `.github/assets/logo-ornate-light.svg` (README banner): the recolored mark is embedded as a base64 data URI beside styled "UMBA CODE" wordmark text. The dark-theme banner uses the dark mark and light text; the light-theme banner uses the light mark and dark text.
+- `.github/assets/logo-ornate-dark.png` and `.github/assets/logo-ornate-light.png` (README banner, 784×176 PNG): the recolored mark beside styled "UMBA CODE" wordmark text. The dark-theme banner uses the dark mark and light text; the light-theme banner uses the light mark and dark text. PNG is used instead of an SVG with an embedded base64 mark because the embedded light SVG was invalid, which broke the GitHub README logo.
 
 Raster assets regenerated from the SVG mark:
 

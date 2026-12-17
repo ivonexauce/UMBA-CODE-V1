@@ -1,9 +1,9 @@
 <p align="center">
   <a href="https://opencode.ai">
     <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
+      <source srcset=".github/assets/logo-ornate-dark.png" media="(prefers-color-scheme: dark)">
+      <source srcset=".github/assets/logo-ornate-light.png" media="(prefers-color-scheme: light)">
+      <img src=".github/assets/logo-ornate-light.png" alt="OpenCode logo">
     </picture>
   </a>
 </p>

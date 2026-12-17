@@ -6,7 +6,8 @@
 - License: MIT (`LICENSE`, copyright OpenCode contributors); attribution is preserved in `LICENSE` and `NOTICE`
 - Upstream commit used as HEAD at import: `e5d6b2769452a1043975da2828190c829e465f56` (`chore(desktop): bump rune pin to 6c45abd088 (#72280)`)
 - Upstream base commit recorded during provenance checks: `297acbc9a6fc51a54fa0cf38cca8b8b9f32c52ba`
-- Local `main` was created at upstream `dev` HEAD with the full upstream commit history (30,000+ commits) intact. The history and `main` were pushed to `origin` (`https://github.com/ivonexauce/UMBA-CODE-V1`).
+- Published `main` on `origin` (`https://github.com/ivonexauce/UMBA-CODE-V1`) is a clean, single-root history containing only the focused, incremental UMBA CODE commits authored by `ivonexauce`, starting from the upstream `dev` source tree at the pinned commit above. Upstream commit objects are not part of the published history.
+- The full upstream commit history (30,000+ commits) is retained locally on the `upstream-history` branch and through the `upstream` remote for provenance, audit, and future syncs; it is not pushed to `origin`. `LICENSE` and `NOTICE` continue to credit OpenCode contributors.
 
 Remotes:
 
@@ -15,7 +16,7 @@ origin    https://github.com/ivonexauce/UMBA-CODE-V1.git
 upstream  https://github.com/anomalyco/opencode.git
 ```
 
-The default branch of `origin` is `main`. UMBA work is committed on top of the upstream HEAD as focused, incremental commits; no upstream commits were rewritten or squashed.
+The default branch of `origin` is `main`.
 
 ## What UMBA changes on top of upstream
 
@@ -27,13 +28,17 @@ There is no fork of the engine algorithm, no removed OpenCode feature, and no ad
 
 ## Upstream sync procedure
 
+`main` and `upstream/dev` have no common ancestor because published `main` is a clean single-root history. Sync by applying an upstream snapshot as a single commit so `main` stays linear and authored by `ivonexauce`:
+
 ```bash
 git fetch upstream
 git checkout main
-git merge upstream/dev          # or rebase the UMBA commits for a linear history
+git merge --allow-unrelated-histories --squash upstream/dev
+# Resolve conflicts: keep UMBA-only files (umba/, deploy/, docs/, NOTICE) and re-apply UMBA branding where upstream changed the same files.
+git commit -m "chore(upstream): sync OpenCode snapshot <new-pinned-commit>"
 ```
 
-After merging:
+After committing:
 
 1. Resolve conflicts in branding-touched files. The intended UMBA values are listed in `docs/BRANDING_CHANGES.md`. Prefer re-applying the UMBA string/asset changes over accepting upstream branding.
 2. Rebuild the engine and check CLI branding:

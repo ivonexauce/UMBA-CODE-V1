@@ -110,7 +110,7 @@ Branding changes touch upstream asset/string files (enumerated in `BRANDING_CHAN
 
 ## Delivery lifecycle (Create → Develop → Build/test → Containerize → Orchestrate → Deploy/operate)
 
-- **Create**: upstream OpenCode is cloned with full history into `main`; remotes are `origin` (UMBA repository) and `upstream` (anomalyco/opencode).
+- **Create**: upstream OpenCode source at the pinned commit is imported as the root snapshot of a clean single-root `main` history (UMBA commits authored by `ivonexauce`); full upstream history is retained locally on the `upstream-history` branch and the `upstream` remote (`anomalyco/opencode`), not on `origin`.
 - **Develop**: branding is applied in place; the gateway, console, deploy overlay, scripts and tests are added under `umba/` and `deploy/`.
 - **Build/test**: the engine is compiled with Bun (`packages/cli`), the gateway runs with Bun, unit tests live in `umba/gateway/test`, and `umba/scripts/e2e-gateway.sh` exercises the full API journey against a running stack.
 - **Containerize**: `deploy/Dockerfile.gateway` packages Bun, git, the gateway source, the console, and a Linux engine binary; BackAI services use the pinned upstream Dockerfiles.

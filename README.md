@@ -85,4 +85,4 @@ UMBA CODE is distributed under the MIT License. The coding engine is derived fro
 
 ## Upstream
 
-The `upstream` git remote tracks `anomalyco/opencode` (default branch `dev`). See [`docs/UPSTREAM_OPENCODE.md`](docs/UPSTREAM_OPENCODE.md) for how this fork is kept in sync.
+The `upstream` git remote tracks `anomalyco/opencode` (default branch `dev`). Published `main` is a clean single-root history of UMBA CODE commits authored by `ivonexauce`; the full upstream history is retained locally on the `upstream-history` branch and through the `upstream` remote. See [`docs/UPSTREAM_OPENCODE.md`](docs/UPSTREAM_OPENCODE.md) for how this fork is kept in sync.

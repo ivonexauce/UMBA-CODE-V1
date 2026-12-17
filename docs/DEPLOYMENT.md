@@ -155,7 +155,7 @@ Backup procedure (not yet exercised in V1):
 
 ## Lifecycle: Create → Develop → Build/test → Containerize → Orchestrate → Deploy/operate
 
-- **Create**: cloned upstream `anomalyco/opencode` with full history into `main`; remotes `origin` (UMBA repo) and `upstream`.
+- **Create**: upstream OpenCode source at the pinned commit is imported as the root snapshot of a clean single-root `main` history (commits authored by `ivonexauce`); remotes are `origin` (UMBA repository) and `upstream` (anomalyco/opencode), with the full upstream history kept locally on the `upstream-history` branch.
 - **Develop**: minimal branding applied upstream files; gateway, console, mock LLM, scripts, deploy overlay, and tests added under `umba/`, `deploy/`, `docs/`.
 - **Build/test**: engine binaries compiled with Bun (`packages/cli`); gateway unit tests (`cd umba/gateway && bun test`); end-to-end `umba/scripts/e2e-gateway.sh`; root `bun run check`.
 - **Containerize**: `deploy/Dockerfile.gateway` builds the gateway image with Bun, git, util-linux (`setpriv`), curl, the console, and the compiled Linux engine binary; BackAI services use their pinned Dockerfiles.

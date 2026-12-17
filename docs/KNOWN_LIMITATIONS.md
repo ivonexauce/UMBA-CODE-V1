@@ -58,5 +58,5 @@ This file records what was verified in V1 and what was not, so nothing here is c
 ## Upstream-specific notes
 
 - The engine's internal identifiers remain `opencode`-named in some places (package names, `opencode` binary filename in `dist`, `OPENCODE_*` env vars, config schema identifiers, `opencode` user-agent string in the build script). The user-facing command name baked into compiled binaries is `umba` (`OPENCODE_CLI_NAME='umba'` in `packages/cli/script/build.ts`), and help/version/errors say UMBA CODE (with a few internal strings intentionally left for compatibility).
-- Upstream `dev` history is preserved; UMBA changes are additive commits on `main`. See `UPSTREAM_OPENCODE.md` for sync steps.
+- Published `main` is a clean single-root UMBA CODE history authored by `ivonexauce`; upstream commit history is not part of `origin`. Full upstream `dev` history is retained locally on the `upstream-history` branch and the `upstream` remote for attribution/provenance and sync. See `UPSTREAM_OPENCODE.md` for sync steps (squash snapshot merge because histories are unrelated).
 - Root `bun run check` passed (35/35 typecheck tasks via turbo, lint clean) when the UMBA commits were pushed.

@@ -7,6 +7,17 @@ node_modules
 **/node_modules
 **/.output
 **/dist
+# Linux engine binaries needed by deploy/Dockerfile.gateway.
+!packages/cli/dist/
+packages/cli/dist/*
+!packages/cli/dist/cli-linux-x64/
+packages/cli/dist/cli-linux-x64/*
+!packages/cli/dist/cli-linux-x64/bin/
+!packages/cli/dist/cli-linux-x64/bin/opencode
+!packages/cli/dist/cli-linux-arm64/
+packages/cli/dist/cli-linux-arm64/*
+!packages/cli/dist/cli-linux-arm64/bin/
+!packages/cli/dist/cli-linux-arm64/bin/opencode
 **/.turbo
 **/.vite
 **/coverage

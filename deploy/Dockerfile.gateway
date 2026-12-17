@@ -1,0 +1,41 @@
+# UMBA CODE gateway image.
+#
+# Serves the UMBA Console, enforces BackAI authentication/tenant ownership,
+# and spawns one UMBA CODE (OpenCode) engine per workspace.
+#
+# Build the Linux engine binary from the repository first (docs/DEPLOYMENT.md):
+#   cd packages/cli && OPENCODE_TARGET=linux-x64 bun run build --skip-web-ui
+# For arm64 hosts pass --build-arg ENGINE_BIN=packages/cli/dist/cli-linux-arm64/bin/opencode
+#
+# syntax=docker/dockerfile:1
+FROM oven/bun:1.4
+
+ARG ENGINE_BIN=packages/cli/dist/cli-linux-x64/bin/opencode
+
+# git: project repositories; util-linux: setpriv for per-workspace engine UIDs;
+# curl: healthcheck. No Docker CLI or socket is installed in this image.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git util-linux \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY ${ENGINE_BIN} /usr/local/bin/umba
+RUN chmod 0755 /usr/local/bin/umba && /usr/local/bin/umba --version
+
+WORKDIR /app/umba/gateway
+COPY umba/gateway/package.json ./package.json
+COPY umba/gateway/tsconfig.json ./tsconfig.json
+COPY umba/gateway/src ./src
+COPY umba/gateway/console ./console
+
+ENV UMBA_HOST=0.0.0.0 \
+    UMBA_PORT=8088 \
+    UMBA_DATA_DIR=/data \
+    UMBA_BIN=/usr/local/bin/umba
+
+VOLUME ["/data"]
+EXPOSE 8088
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8088/api/umba/health || exit 1
+
+CMD ["bun", "run", "src/server.ts"]

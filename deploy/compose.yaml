@@ -1,0 +1,96 @@
+# UMBA CODE deployment overlay for the pinned BackAI stack.
+#
+# Do not run this file directly. Use the wrapper, which clones the pinned
+# BackAI source into .umba/backai and loads both env files:
+#
+#   umba/scripts/fetch-backai.sh
+#   umba/scripts/deploy.sh config
+#   umba/scripts/deploy.sh up -d --build
+#
+# Only postgres, runtime, customer-app, and gateway are started. BackAI's
+# dashboard, agentfield, litellm, minio, and browser sidecar are not part of
+# the minimal profile.
+services:
+  postgres:
+    # Postgres is reachable only on the compose network.
+    ports: !reset []
+    restart: unless-stopped
+
+  runtime:
+    environment:
+      AF_STACK_MODE: saas
+      AF_STACK_MODULE_MULTI_TENANCY: "true"
+      AF_STACK_MODULE_BILLING: "true"
+      # No Docker socket is mounted in this deployment. "e2b" without an E2B
+      # key disables the BackAI sandbox adapter gracefully; project command
+      # execution is provided by the workspace-scoped UMBA engine instead.
+      AF_STACK_SANDBOX_ADAPTER: "e2b"
+      # "remote" talks to the URL below using BackAI's remote llm-chat-v1
+      # protocol. "litellm" requires also starting BackAI's litellm service.
+      AF_STACK_LLM_GATEWAY_ADAPTER: ${UMBA_LLM_ADAPTER:-remote}
+      AF_STACK_LLM_REMOTE_URL: ${UMBA_LLM_REMOTE_URL:-}
+      AF_STACK_LLM_REMOTE_TOKEN: ${UMBA_LLM_REMOTE_TOKEN:-}
+    # Drop the base compose mounts (app config, workload modules, docker.sock).
+    volumes: !reset []
+    # Allows a remote LLM gateway running on the Docker host during local tests.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    ports: !reset []
+    restart: unless-stopped
+
+  customer-app:
+    environment:
+      # Better Auth issues session cookies for the public UMBA Console origin,
+      # which reaches /api/auth/* through the gateway.
+      BETTER_AUTH_URL: ${UMBA_PUBLIC_URL:-http://localhost:8088}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${UMBA_PUBLIC_URL:-http://localhost:8088},http://localhost:8088,http://127.0.0.1:8088
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      runtime:
+        condition: service_started
+    ports: !reset []
+    restart: unless-stopped
+
+  gateway:
+    build:
+      # Compose resolves relative paths against the first -f file (BackAI's
+      # compose file); deploy.sh exports UMBA_REPO_ROOT as an absolute path.
+      context: ${UMBA_REPO_ROOT:-.}
+      dockerfile: deploy/Dockerfile.gateway
+      args:
+        ENGINE_BIN: ${UMBA_ENGINE_BIN:-packages/cli/dist/cli-linux-x64/bin/opencode}
+    environment:
+      UMBA_HOST: 0.0.0.0
+      UMBA_PORT: 8088
+      UMBA_PUBLIC_URL: ${UMBA_PUBLIC_URL:-http://localhost:8088}
+      UMBA_DATA_DIR: /data
+      UMBA_BIN: /usr/local/bin/umba
+      UMBA_DEFAULT_MODEL: ${UMBA_DEFAULT_MODEL:-}
+      UMBA_EXTRA_MODELS: ${UMBA_EXTRA_MODELS:-}
+      UMBA_ENGINE_UID_BASE: ${UMBA_ENGINE_UID_BASE:-20000}
+      UMBA_MAX_PROMPT_CHARS: ${UMBA_MAX_PROMPT_CHARS:-100000}
+      BACKAI_RUNTIME_URL: http://runtime:8080
+      BACKAI_CUSTOMER_APP_URL: http://customer-app:3000
+    volumes:
+      - umba-data:/data
+    ports:
+      - "${UMBA_BIND_ADDR:-127.0.0.1}:${UMBA_PORT:-8088}:8088"
+    depends_on:
+      runtime:
+        condition: service_started
+      customer-app:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8088/api/umba/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  umba-data:

@@ -1,0 +1,62 @@
+# Known Limitations (V1)
+
+This file records what was verified in V1 and what was not, so nothing here is claimed beyond what was actually executed.
+
+## Verification matrix
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Rebranded engine build (macOS arm64 native) | Verified | `cd packages/cli && bun run build --single --skip-web-ui`; binary ran `--help` (UMBA CODE header, `umba` usage after build-config fix) and served as the gateway engine in tests. |
+| Rebranded engine cross-compile (Linux arm64) | Verified | `OPENCODE_TARGET=linux-arm64 bun run build --skip-web-ui --skip-install` produced `packages/cli/dist/cli-linux-arm64/bin/opencode` (ELF aarch64, ~244 MB). Linux x64 binary was also produced (~250 MB, ELF x86-64). |
+| Gateway unit tests | Verified | `cd umba/gateway && bun test`: 17 pass, 0 fail across 3 files (`http.test.ts`, `backai.test.ts`, `console.test.ts`), 83 `expect()` assertions. |
+| Gateway end-to-end API tests | Verified | `UMBA_E2E_PROMPT=1 ./umba/scripts/e2e-gateway.sh`: 18 checks passed against gateway from source + local BackAI minimal stack + mock remote LLM. |
+| Console browser flow | Verified (manual) | In-app browser at `http://localhost:8088`: sign-up → auto workspace/project → session prompt with tool call creating `hello.txt` → Files preview → Git status/diff → API key create/list → Account entitlements/models → sign-out → sign-in with workspace restored. No console errors. |
+| Usage attribution | Verified | BackAI `suite_cost_events` rows (`tenant_id`, `cost_usd`) accumulated for test tenants after gateway prompts. |
+| Tenant isolation API checks | Verified | Cross-tenant workspace/session access returns 404; anonymous requests 401; path traversal 400; unauthorized model 400. |
+| Docker gateway image build | Verified (arm64) | `deploy/Dockerfile.gateway` built with `UMBA_ENGINE_BIN=packages/cli/dist/cli-linux-arm64/bin/opencode`; `/usr/local/bin/umba --version` ran inside build; image ≈ 919 MB. |
+| Docker compose config merge | Verified | `umba/scripts/deploy.sh config` exits 0; overlay removes internal ports, runtime volumes (no Docker socket), sets env and healthcheck. |
+| BackAI image builds via `deploy.sh build` | Partially verified / slow | See "Docker stack" below. |
+| Full Docker stack `up` + Docker E2E | Not executed on dev host | Due to host resources (see below). Documented in `DEPLOYMENT.md`. |
+| Root `bun run check` (lint + full monorepo typecheck) | See final verification note | Resource-heavy on this 3.8 GB dev host; gateway-specific tests were run. |
+| Desktop Rune app (native/WebGPU) | Not built/run | Only branding assets/metadata/strings updated; building requires Rust/Rune toolchain and web bundle. |
+| Upstream OpenCode web UI embedded bundle | Not built | Engine binaries were built with `--skip-web-ui`; hosted UX is the UMBA Console. |
+| Desktop/mobile app branding runtime check | Not executed | Icons, manifests, titles updated in source; no device/desktop run. |
+| Localized README files | Not updated | Only root `README.md` and `NOTICE` carry UMBA branding. |
+| Real LLM providers (OpenAI/Anthropic/etc.) | Not tested | No provider API keys available; agent round-trip tested with `umba/dev/mock-llm.ts` via BackAI's `remote` adapter. |
+| BackAI `litellm` adapter path | Not tested | Documented alternative; minimal deployment uses `remote` adapter. |
+| BackAI full stack (dashboard, AgentField, MinIO, browser sidecar, E2B sandbox) | Not started/tested | Deliberately excluded from minimal profile; sandbox adapter set to `e2b` without key. |
+| Live billing / Stripe / plan limits | Not tested | Entitlements response displayed; no paid infrastructure or billing provider configured. Only model allowlist enforcement verified. |
+| TLS / reverse proxy | Not configured/tested | Operator-provided in production; documented in `DEPLOYMENT.md`. |
+| Backups/restore | Not executed | Procedure documented only. |
+| OAuth/social login, 2FA, email verification, password reset | Not tested | Email + password sign-up/sign-in only. |
+| Permission approval UI with a live pending request | Not verified end-to-end | Console renders permission prompts and posts decisions; default engine behavior auto-approved shell calls in observed runs, so the reply path was not exercised with a real pending request. |
+| Symlink escape via engine file APIs | Not tested | Gateway path validation is lexical. See `SECURITY.md`. |
+| Container escape / multi-tenant load / penetration test | Not performed | Out of scope for V1 acceptance. |
+
+## Docker stack on the development host
+
+- The dev machine has ~3.8 GB RAM and ~13–14 GB free disk at build time. Building `backai-customer-app` (≈1.5 GB image, Node toolchain) and `backai-runtime` (Go build) through the overlay is heavy; building and starting all services simultaneously alongside the existing local test stack was not completed/verified. The compose overlay was validated with `umba/scripts/deploy.sh config` and the gateway image built and smoke-verified via its build-time `--version` assertion. On a normal Docker host with adequate resources, follow `DEPLOYMENT.md`.
+- Because of this, all functional E2E verification (18 checks + browser flow) ran against the gateway started from source with Bun, a locally published BackAI minimal stack, and the compiled engine binary — the same gateway code, BackAI images, and engine binary that the Docker deployment packages. The container path differs in networking (container names), the per-workspace UID `setpriv` switch (root in container vs non-root on macOS), and the remote LLM URL routing (`host.docker.internal` via `extra_hosts`).
+
+## Functional and integration limitations
+
+- **Per-workspace UID isolation requires Linux + root**: `setpriv` UID dropping only runs when `process.platform === "linux"` and the gateway is root (default in the Docker image). On macOS/dev or non-root runs, all engines run as the same user; filesystem confining is not equivalent. Use the container deployment for real isolation.
+- **Engine shell/tool approval**: observed engine runs auto-executed the `shell` tool without a permission request under the generated config. The console supports permission events and replies (`once`, `always`, `reject`), but admin-configurable engine permission policies were not added in V1. Treat agent command execution as permitted inside each workspace/container; add engine permission config or stronger sandboxing if approvals are required.
+- **No engine idle shutdown**: engines stay running per workspace until the gateway stops or the engine exits; one process per active workspace. With many workspaces, memory grows accordingly. Docker memory/CPU/PID limits per workspace are not configured.
+- **Single gateway instance**: the workspace/project registry is a local SQLite file and engine processes are local; running multiple gateway replicas against the same volume is not supported. No Kubernetes manifests are included in V1 (Compose single-host only).
+- **Project vs workspace engine sharing**: one engine process serves all projects in a workspace (with separate project directories and session-location checks at the gateway). Tenant isolation is across workspaces/tenants; project-level separation inside one workspace relies on gateway session checks, not OS-level separation between projects of the same workspace.
+- **Symlinks and filesystem access**: file listing/preview and Git operations validate paths lexically and ask the engine; symlink escape outside the project directory was not tested and is not blocked at the gateway. Shell commands run with the engine user's filesystem access inside the container.
+- **Console scope**: the console exposes session list/create/rename/delete, prompt/interrupt, message history, permission prompts, model switch, read-only file browse/preview (2 MiB preview limit), git status/diff, API keys, and account entitlement JSON. Editing files is done by the agent (or via engine/API tools), not through a console editor; full upstream web UI features (if any) are not reproduced in the console.
+- **BackAI key creation latency**: creating tenant API keys via BackAI can take longer than 8 seconds; the gateway timeout for `/api/v1/me/keys` is 30 seconds and console actions show a busy state. Very slow BackAI deployments may still time out.
+- **Prompt/token limits**: prompt length limit is `UMBA_MAX_PROMPT_CHARS` (default 100,000 chars), request body 4 MiB; file preview capped at 2 MiB; message pagination caps at 200 per request.
+- **SQLite `engine_key` storage**: workspace BackAI engine keys and random engine Basic Auth passwords are stored in plaintext in `umba.sqlite` (gateway data volume, mode 0600, root-owned in container). Protect backups and host access accordingly. Key rotation/revocation upon workspace deletion is not automated (BackAI keys remain until revoked manually).
+- **Error mapping/observability**: gateway logs are basic JSON lines; no metrics/tracing/alerting integration, no audit log export, no rate limiting at the gateway (BackAI upstream may impose its own).
+- **BackAI Postgres superuser**: pinned BackAI compose keeps the development superuser password `afstack`; internal-only in the overlay but not rotated automatically. See `SECURITY.md` / `DEPLOYMENT.md`.
+- **Backups**: documented but not exercised.
+- **Localized docs and desktop/mobile**: localized READMEs, desktop Rune build, and mobile/web-bundle runtime checks are outside V1 execution. Desktop icon/metadata/branding files are updated in the tree.
+
+## Upstream-specific notes
+
+- The engine's internal identifiers remain `opencode`-named in some places (package names, `opencode` binary filename in `dist`, `OPENCODE_*` env vars, config schema identifiers, `opencode` user-agent string in the build script). The user-facing command name baked into compiled binaries is `umba` (`OPENCODE_CLI_NAME='umba'` in `packages/cli/script/build.ts`), and help/version/errors say UMBA CODE (with a few internal strings intentionally left for compatibility).
+- Upstream `dev` history is preserved; UMBA changes are additive commits on `main`. See `UPSTREAM_OPENCODE.md` for sync steps.
+- Root `bun run check` result: see the final verification note in the repository's delivery summary/commit; if not listed as passing, run it on a machine with sufficient memory before release.

@@ -48,8 +48,9 @@ The UMBA Console uses the same lion mark in its sidebar header, sign-in panel, a
 
 ## CLI (`packages/cli`)
 
-Product strings only; command behavior unchanged. The compiled binary defaults its CLI name to `umba` (still overridable through `OPENCODE_CLI_NAME`), and user-facing copy says UMBA CODE:
+Product strings only; command behavior unchanged. The compiled binary bakes the CLI command name as `umba` (`packages/cli/script/build.ts` sets `OPENCODE_CLI_NAME: "'umba'"`, overriding the `"opencode"` default; still overridable through the define), so `--help` usage and `--version` read `umba …` while user-facing copy says UMBA CODE. Verified after rebuild: `umba v0.0.0-main-202612171843`, `USAGE umba <subcommand> [flags] [<directory>]`.
 
+- `script/build.ts` — `OPENCODE_CLI_NAME` define changed from `"opencode"` to `"umba"`.
 - `src/commands/commands.ts` — root command description "UMBA CODE command line interface", default name `umba`, `--directory` description, login label ("UMBA CODE Login").
 - `src/acp/service.ts` — agent info name "UMBA CODE".
 - `src/commands/handlers/upgrade.ts`, `uninstall.ts`, `pair.ts`, `src/mini-host.ts`, `src/mini.ts`, `src/server-process.ts` — error/help text references updated from OpenCode to UMBA CODE / `umba` (for example `umba mini requires a TTY stdout`, `umba service set port …`).

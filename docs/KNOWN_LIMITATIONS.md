@@ -6,18 +6,18 @@ This file records what was verified in V1 and what was not, so nothing here is c
 
 | Area | Status | Evidence / notes |
 | --- | --- | --- |
-| Rebranded engine build (macOS arm64 native) | Verified | `cd packages/cli && bun run build --single --skip-web-ui`; binary ran `--help` (UMBA CODE header, `umba` usage after build-config fix) and served as the gateway engine in tests. |
-| Rebranded engine cross-compile (Linux arm64) | Verified | `OPENCODE_TARGET=linux-arm64 bun run build --skip-web-ui --skip-install` produced `packages/cli/dist/cli-linux-arm64/bin/opencode` (ELF aarch64, ~244 MB). Linux x64 binary was also produced (~250 MB, ELF x86-64). |
+| Rebranded engine build (macOS arm64 native) | Verified | `cd packages/cli && bun run build --single --skip-web-ui --skip-install`; binary reports `umba v0.0.0-main-202612171843`, `--help` shows `UMBA CODE command line interface` and usage `umba <subcommand> ...`; served as the gateway engine in the final E2E run. |
+| Rebranded engine cross-compile (Linux arm64) | Verified | `OPENCODE_TARGET=linux-arm64 bun run build --skip-web-ui --skip-install` produced `packages/cli/dist/cli-linux-arm64/bin/opencode` (ELF aarch64, ~244 MB). Linux x64 binary was also produced earlier (~250 MB, ELF x86-64, before the CLI-name fix). |
 | Gateway unit tests | Verified | `cd umba/gateway && bun test`: 17 pass, 0 fail across 3 files (`http.test.ts`, `backai.test.ts`, `console.test.ts`), 83 `expect()` assertions. |
 | Gateway end-to-end API tests | Verified | `UMBA_E2E_PROMPT=1 ./umba/scripts/e2e-gateway.sh`: 18 checks passed against gateway from source + local BackAI minimal stack + mock remote LLM. |
 | Console browser flow | Verified (manual) | In-app browser at `http://localhost:8088`: sign-up → auto workspace/project → session prompt with tool call creating `hello.txt` → Files preview → Git status/diff → API key create/list → Account entitlements/models → sign-out → sign-in with workspace restored. No console errors. |
 | Usage attribution | Verified | BackAI `suite_cost_events` rows (`tenant_id`, `cost_usd`) accumulated for test tenants after gateway prompts. |
 | Tenant isolation API checks | Verified | Cross-tenant workspace/session access returns 404; anonymous requests 401; path traversal 400; unauthorized model 400. |
-| Docker gateway image build | Verified (arm64) | `deploy/Dockerfile.gateway` built with `UMBA_ENGINE_BIN=packages/cli/dist/cli-linux-arm64/bin/opencode`; `/usr/local/bin/umba --version` ran inside build; image ≈ 919 MB. |
+| Docker gateway image build | Verified (arm64) | `deploy/Dockerfile.gateway` rebuilt with `UMBA_ENGINE_BIN=packages/cli/dist/cli-linux-arm64/bin/opencode`; build-time `/usr/local/bin/umba --version` printed `umba v0.0.0-main-202612171844`; image ≈ 919 MB. |
 | Docker compose config merge | Verified | `umba/scripts/deploy.sh config` exits 0; overlay removes internal ports, runtime volumes (no Docker socket), sets env and healthcheck. |
-| BackAI image builds via `deploy.sh build` | Partially verified / slow | See "Docker stack" below. |
+| BackAI image builds via `deploy.sh build` | Not completed on dev host | Overlay `docker compose build runtime customer-app` was attempted; the `runtime` Go build did not complete in ~40 minutes on the 3.8 GB host and was terminated. Pre-existing BackAI images from the pinned checkout were used for the local stack and E2E (see below). |
 | Full Docker stack `up` + Docker E2E | Not executed on dev host | Due to host resources (see below). Documented in `DEPLOYMENT.md`. |
-| Root `bun run check` (lint + full monorepo typecheck) | See final verification note | Resource-heavy on this 3.8 GB dev host; gateway-specific tests were run. |
+| Root `bun run check` (lint + full monorepo typecheck) | Verified | Run by the repository pre-push hook: `lint:changed --committed` passed and `bun run check` passed (35/35 turbo typecheck tasks, 0 errors; oxlint/ast-grep clean). |
 | Desktop Rune app (native/WebGPU) | Not built/run | Only branding assets/metadata/strings updated; building requires Rust/Rune toolchain and web bundle. |
 | Upstream OpenCode web UI embedded bundle | Not built | Engine binaries were built with `--skip-web-ui`; hosted UX is the UMBA Console. |
 | Desktop/mobile app branding runtime check | Not executed | Icons, manifests, titles updated in source; no device/desktop run. |
@@ -35,7 +35,7 @@ This file records what was verified in V1 and what was not, so nothing here is c
 
 ## Docker stack on the development host
 
-- The dev machine has ~3.8 GB RAM and ~13–14 GB free disk at build time. Building `backai-customer-app` (≈1.5 GB image, Node toolchain) and `backai-runtime` (Go build) through the overlay is heavy; building and starting all services simultaneously alongside the existing local test stack was not completed/verified. The compose overlay was validated with `umba/scripts/deploy.sh config` and the gateway image built and smoke-verified via its build-time `--version` assertion. On a normal Docker host with adequate resources, follow `DEPLOYMENT.md`.
+- The dev machine has ~3.8 GB RAM and ~11–14 GB free disk. `deploy.sh build gateway` completes (~0.9 GB image), but `deploy.sh build runtime customer-app` was attempted through the overlay and the `runtime` Go build was still running after ~40 minutes with the host under memory pressure, so it was terminated. It did not complete or fail on a build error; it simply was not feasible within this session on this host. Pre-existing BackAI images (`backai-runtime:latest`, `backai-customer-app:latest`) from the pinned BackAI checkout were used for the locally running BackAI stack and all E2E tests. Starting the full compose stack alongside the local test stack was not attempted. On a normal Docker host with adequate resources, follow `DEPLOYMENT.md`.
 - Because of this, all functional E2E verification (18 checks + browser flow) ran against the gateway started from source with Bun, a locally published BackAI minimal stack, and the compiled engine binary — the same gateway code, BackAI images, and engine binary that the Docker deployment packages. The container path differs in networking (container names), the per-workspace UID `setpriv` switch (root in container vs non-root on macOS), and the remote LLM URL routing (`host.docker.internal` via `extra_hosts`).
 
 ## Functional and integration limitations
@@ -59,4 +59,4 @@ This file records what was verified in V1 and what was not, so nothing here is c
 
 - The engine's internal identifiers remain `opencode`-named in some places (package names, `opencode` binary filename in `dist`, `OPENCODE_*` env vars, config schema identifiers, `opencode` user-agent string in the build script). The user-facing command name baked into compiled binaries is `umba` (`OPENCODE_CLI_NAME='umba'` in `packages/cli/script/build.ts`), and help/version/errors say UMBA CODE (with a few internal strings intentionally left for compatibility).
 - Upstream `dev` history is preserved; UMBA changes are additive commits on `main`. See `UPSTREAM_OPENCODE.md` for sync steps.
-- Root `bun run check` result: see the final verification note in the repository's delivery summary/commit; if not listed as passing, run it on a machine with sufficient memory before release.
+- Root `bun run check` passed (35/35 typecheck tasks via turbo, lint clean) when the UMBA commits were pushed.

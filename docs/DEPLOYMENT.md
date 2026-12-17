@@ -83,9 +83,9 @@ umba/scripts/deploy.sh up -d postgres runtime customer-app gateway
 ### What was verified on this machine
 
 - `umba/scripts/deploy.sh config` exits 0 against the pinned BackAI checkout.
-- `deploy/Dockerfile.gateway` builds successfully with an arm64 Linux engine binary, including the `/usr/local/bin/umba --version` assertion; image `umba-gateway:latest` ≈ 919 MB.
-- BackAI image builds (`runtime`, `customer-app`) through the same overlay are slow on this resource-limited host; see `KNOWN_LIMITATIONS.md` for the executed/not-executed matrix.
-- Full container stack startup followed by browser/E2E testing is described in `KNOWN_LIMITATIONS.md` with its actual execution status. The same API surface was exercised end-to-end against the gateway and BackAI run locally (see `LOCAL_DEVELOPMENT.md`).
+- `deploy/Dockerfile.gateway` builds successfully with an arm64 Linux engine binary, including the `/usr/local/bin/umba --version` assertion (`umba v0.0.0-main-202612171844`); image `umba-gateway:latest` ≈ 919 MB.
+- Rebuilding BackAI images via `deploy.sh build runtime customer-app` did not complete on this resource-limited host (the `runtime` Go build ran >40 minutes and was terminated); pre-existing images from the pinned BackAI checkout were used for local E2E. See `KNOWN_LIMITATIONS.md` for the executed/not-executed matrix.
+- Full container stack startup followed by browser/E2E testing was not executed on this host. The same gateway code, engine binary, and BackAI services were exercised end-to-end with the gateway run from source and BackAI run locally (see `LOCAL_DEVELOPMENT.md`, 18 E2E checks).
 
 ## Health checks and logs
 

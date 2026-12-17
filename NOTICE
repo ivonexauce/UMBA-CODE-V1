@@ -1,0 +1,32 @@
+UMBA CODE
+=========
+
+UMBA CODE is an independent distribution maintained by UMBA Consulting Engineers.
+It is built on the open-source OpenCode project and is not affiliated with,
+sponsored by, or endorsed by the OpenCode team or Anomaly Innovations.
+
+Upstream OpenCode
+-----------------
+Source: https://github.com/anomalyco/opencode
+License: MIT (see LICENSE)
+Copyright (c) OpenCode contributors
+
+UMBA CODE preserves the upstream MIT license and copyright notice. The coding
+engine (CLI, TUI, server, core, SDK, plugins, desktop) is minimally rebranded;
+branding changes are enumerated in docs/BRANDING_CHANGES.md.
+
+SaaS foundation (external, not vendored into this source tree)
+--------------------------------------------------------------
+BackAI — https://github.com/Agent-Field/BackAI
+License: Apache-2.0
+
+BackAI is fetched separately at a pinned commit by umba/scripts/fetch-backai.sh
+and runs as its own services in the deployment stack. It owns authentication,
+tenants, API keys, LLM gateway usage attribution, budgets, plans and
+entitlements. See docs/SAAS_FOUNDATION_SELECTION.md.
+
+Brand artwork
+-------------
+The UMBA lion mark supplied by UMBA Consulting Engineers is recolored for
+UMBA CODE using the OpenCode identity palette (#131010, #5A5858, #FDFCFC,
+#17181C). See docs/BRANDING_CHANGES.md.

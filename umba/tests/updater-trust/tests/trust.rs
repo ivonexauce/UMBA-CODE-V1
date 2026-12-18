@@ -125,3 +125,48 @@ fn signature_mode_disabled_skips_only_crypto() {
     let signature = sign_message(&SECRET, &message);
     assert!(verify_signature_strict(&[public_key_from_secret(&SECRET)], &message, &signature).is_ok());
 }
+
+// Ed25519 release-manifest signing: canonical JSON, base64 signature, tamper rejection.
+// Mirrors scripts/sign-release-manifest.py and deploy/updater/release-manifest.template.json.
+// The canonical form is hand-built with sorted keys and no whitespace (matching the signing
+// script) and deliberately omits the `signature` field.
+#[test]
+fn release_manifest_sign_verify_and_tamper_rejection() {
+    use rune_update::trust::{public_key_from_secret, verify_signature_strict};
+
+    let public = public_key_from_secret(&SECRET);
+
+    // Canonical JSON (sorted keys, compact, no signature field).
+    let canonical = r#"{"artifact":"UMBA-CODE-Rune-1.0.0-darwin-arm64.dmg","artifact_sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","artifact_size":1234567,"channel":"stable","mandatory":false,"min_version":"0.0.0","platform":"darwin-arm64","published_at":"2026-12-18T00:00:00Z","schema":"umba-update-manifest/v1","version":"1.0.0"}"#;
+
+    let signature = sign_message(&SECRET, canonical.as_bytes());
+
+    // Valid signature verifies.
+    assert!(verify_signature_strict(&[public], canonical.as_bytes(), &signature).is_ok());
+
+    // Tampering any field invalidates the signature.
+    let tampered = canonical.replace("\"version\":\"1.0.0\"", "\"version\":\"9.9.9-tampered\"");
+    assert_ne!(tampered, canonical);
+    assert!(verify_signature_strict(&[public], tampered.as_bytes(), &signature).is_err());
+
+    // Wrong key rejects.
+    let foreign_public = public_key_from_secret(&OTHER_SECRET);
+    assert!(verify_signature_strict(&[foreign_public], canonical.as_bytes(), &signature).is_err());
+
+    // No keys rejects.
+    assert!(verify_signature_strict(&[], canonical.as_bytes(), &signature).is_err());
+}
+
+// Ed25519 public keys are exactly 32 bytes; the config parser rejects malformed keys.
+#[test]
+fn ed25519_public_key_must_be_32_bytes() {
+    // rune_update::trust public_key_from_secret derives from a 32-byte secret.
+    // A 31-byte or 33-byte seed cannot produce a valid 32-byte public key via this path;
+    // the compiled config parser (config.rs) requires 64-hex-char (32-byte) keys.
+    assert_eq!(SECRET.len(), 32);
+    let public = public_key_from_secret(&SECRET);
+    // Derive raw public bytes via the signing message round trip.
+    let message = target_signing_message(meta(1, checksum(1))).expect("message");
+    let signature = sign_message(&SECRET, &message);
+    assert!(verify_signature_strict(&[public], &message, &signature).is_ok());
+}

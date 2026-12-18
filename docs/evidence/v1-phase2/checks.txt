@@ -1,0 +1,767 @@
+
+## Bun tests
+# cd umba && bun test
+bun test v1.4.5 (a7733435c)
+
+gateway/test/security.test.ts:
+{"level":"error","time":"2026-12-18T06:52:10.102Z","message":"identity check failed","error":"ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"level":"error","time":"2026-12-18T06:52:10.139Z","message":"backai auth proxy failed","error":"ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+
+gateway/test/desktop-auth.test.ts:
+{"level":"info","time":"2026-12-18T06:52:10.194Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.195Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.200Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.202Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.203Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.206Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.206Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.208Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.209Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.210Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.210Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.210Z","message":"desktop auth session revoked","sessionId":"das_xdytMWZTTTWWiZuArWYTKvmm"}
+{"level":"info","time":"2026-12-18T06:52:10.211Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T06:52:10.211Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+
+ 131 pass
+ 0 fail
+ 1750 expect() calls
+Ran 131 tests across 10 files. [2.49s]
+exit=0
+
+## Desktop guardrails
+# cd packages/desktop && bash scripts/guardrails.sh
+==> arch-check
+arch check: ok (28 features, 30 crates, 6 apps/desktop/src root files, 93/94 effective App fields [56 direct, 11 wrappers -> 48 subfields], 0 cycles, 0 files >800 in desktop/features/crates, 0 crate::* wildcards)
+==> file-size
+  1244  warn   apps/browser-engine/src/cookies.rs
+  1211  warn   apps/browser-engine/src/frame_authority.rs
+  1196  warn   crates/opencode-plugin-spec/src/generated/enums.rs
+  1144  warn   apps/browser-engine/src/prompts.rs
+  1089  warn   crates/opencode-plugin-spec/src/generated/data.rs
+   903  warn   crates/opencode-plugin-spec/src/generated/services.rs
+   894  warn   crates/opencode-plugin-spec/src/generated/data_ext.rs
+over 800: 7, over 1500: 0, errors: 0, warnings: 7
+==> folder-shape
+folder shape: families: 0, folders over 40: 0, errors: 0, warnings: 0
+==> dialog-size
+dialog size: errors: 0
+==> tables-check
+  INFO   stories: 144 registered, 144 ordered
+  INFO   commands: 84 registered, 84 unique order slots
+  INFO   rune i18n: 62 locales vs en.json (788 keys), coverage 20%-91% (median 40%, lowest dz.json 154/788)
+  INFO   plugin i18n: 18 plugins, 1032 catalog files, context 62/62 locales at 100% (181 keys), updater 62/62 locales at 100% (71 keys)
+  INFO   plugin spec: 69 generated files match contract.json 1.21
+tables check: ok
+==> plugin-props
+plugin props: 1307 ui calls, 1160 props tables checked; 0 unknown prop use(s): 0 covered by 0 listed line(s), 0 not listed; 0 error(s)
+==> external-open
+external open: errors: 0
+==> net-trust
+net trust: errors: 0
+==> engine-revision
+engine-revision: ok (ENGINE_REVISION 66; 140 input files under apps/browser-engine, crates/browser-policy, crates/browser-extensions/src/icon.rs, crates/browser-extensions/src/integrity.rs, crates/browser-extensions/src/manifest.rs, crates/browser-pane/src/device.rs match scripts/guardrails/engine-inputs.txt)
+==> office-engine-revision
+office-engine-revision: ok (OFFICE_ENGINE_REVISION 11; 41 input files under apps/office-engine, crates/office-preview, crates/office-protocol match scripts/guardrails/office-engine-inputs.txt)
+==> cursor-allow
+cursor allow-list: 91 entries, 102 calls, errors: 0
+==> text-clip
+text clip: errors: 0
+==> private-strings
+private strings: 1575 files checked, errors: 0
+==> motion-check
+motion-check: ok (245 files scanned)
+guardrails: ok (14/14 passed in 29.5s)
+exit=0
+
+## Updater trust crate
+# cd umba/tests/updater-trust && cargo test
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.84s
+     Running unittests src/lib.rs (target/debug/deps/umba_updater_trust_test-a8b20a3d6766adbd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/trust.rs (target/debug/deps/trust-45228c77828abcc3)
+
+running 3 tests
+test signature_mode_disabled_skips_only_crypto ... ok
+test monotonic_sequence_blocks_downgrade_and_equivocation ... ok
+test signed_target_verifies_and_tampering_is_rejected ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Doc-tests umba_updater_trust_test
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit=0
+
+## Root check (lint + typecheck)
+# bun run check
+$ bun run lint && bun run typecheck
+$ oxlint && ast-grep scan --rule script/ast-grep/dialog-size.yml packages && bun script/check-greys.ts && bun run --cwd packages/core script/provider-packages.ts --check
+packages/ui/script/build-oc2-v2-overrides.ts:8:15: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/script/build-oc2-v2-overrides.ts:33:5: warning anti-slop(no-array-filter-map): Avoid consecutive array `filter` and `map` passes. Prefer `.values().filter(...).map(...).toArray()` where iterator helpers are supported, or a single `flatMap`/mutating reducer. Preserve callback ordering, indexes, and filtering semantics.
+packages/ui/src/forms/field/field.tsx:91:21: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/forms/field/field.tsx:95:19: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/data-display/avatar/avatar.tsx:53:9: warning anti-slop(no-conditional-empty-object-spread): This conditional spread hides property omission behind an empty object. Build the object in separate statements and add the property only when present.
+packages/ui/src/data-display/avatar/avatar.tsx:53:13: warning anti-slop(no-runtime-typeof): A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.
+packages/ui/src/data-display/avatar/avatar.tsx:54:9: warning anti-slop(no-conditional-empty-object-spread): This conditional spread hides property omission behind an empty object. Build the object in separate statements and add the property only when present.
+packages/ui/src/data-display/avatar/avatar.tsx:55:9: warning anti-slop(no-conditional-empty-object-spread): This conditional spread hides property omission behind an empty object. Build the object in separate statements and add the property only when present.
+packages/ui/src/theme/resolve.ts:84:16: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:132:19: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:133:18: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:149:47: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:155:8: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:156:8: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:218:43: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:219:48: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:221:13: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:225:26: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:226:15: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:265:31: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:272:38: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:277:36: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:461:37: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:500:17: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/theme/resolve.ts:554:10: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+packages/ui/src/navigation/tabs/tabs.tsx:165:13: warning anti-slop(no-runtime-typeof): A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.
+packages/ui/src/navigation/tabs/tabs.tsx:171:13: warning anti-slop(no-runtime-typeof): A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:438:9: warning anti-slop(no-shape-in-symbol-names): Rename symbol "shape" for its domain role; "shape" describes structure rather than ownership.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:834:15: warning anti-slop(no-shape-in-symbol-names): Rename symbol "shapes" for its domain role; "shape" describes structure rather than ownership.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:871:9: warning anti-slop(no-shape-in-symbol-names): Rename symbol "shapes" for its domain role; "shape" describes structure rather than ownership.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:299:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:303:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:449:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:454:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:458:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:535:11: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:817:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-craft.ts:823:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/theme/v2/default-primitives.ts:4:68: warning anti-slop(no-known-value-widening): The explicit open dictionary type on binding `V2_PRIMITIVES_DEFAULT` discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:278:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:330:13: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:549:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:575:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:587:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:650:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:671:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:689:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:765:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:788:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:861:8: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:869:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:870:8: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:999:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:1004:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:1112:7: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:1113:8: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:1365:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:1438:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:1439:10: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-world.ts:1473:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/theme/v2/avatar.ts:6:62: warning anti-slop(no-known-value-widening): The explicit open dictionary type on binding `V2_AVATAR_LIGHT` discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.
+packages/ui/src/theme/v2/avatar.ts:28:61: warning anti-slop(no-known-value-widening): The explicit open dictionary type on binding `V2_AVATAR_DARK` discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.
+packages/ui/src/data-display/project-avatar/procedural-machine.ts:315:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-machine.ts:537:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/data-display/project-avatar/procedural-machine.ts:543:9: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/motion/reduced.ts:58:3: warning anti-slop(require-readable-spacing): Expected blank line before this statement.
+packages/ui/src/forms/inline-input/inline-input.tsx:14:9: warning anti-slop(no-runtime-typeof): A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.
+packages/ui/src/components/scroll-view.test.ts:28:5: warning anti-slop(require-safety-comment-for-type-assertion): This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.
+[warn] postinstall script did not run; falling back to runtime binary resolution.
+Enable postinstall to avoid the per-invocation overhead.
+$ bun turbo typecheck --concurrency=3
+• turbo 2.10.2
+
+   • Packages in scope: @opencode/ai, @opencode/cli, @opencode/cli-rs, @opencode/client, @opencode/codemode, @opencode/core, @opencode/data, @opencode/data-app, @opencode/data-core, @opencode/data-server, @opencode/files, @opencode/http-recorder, @opencode/httpapi-codegen, @opencode/latex, @opencode/legacy, @opencode/locale, @opencode/merman, @opencode/nav-menus, @opencode/plugin, @opencode/plugin-browser, @opencode/plugin-cloudflare-artifacts, @opencode/plugin-figma, @opencode/plugin-s3-artifacts, @opencode/plugin-vercel-artifacts, @opencode/protocol, @opencode/schema, @opencode/script, @opencode/sdk, @opencode/server, @opencode/simulation, @opencode/site, @opencode/theme, @opencode/tui, @opencode/ui, @opencode/update, @opencode/util
+   • Running typecheck in 36 packages
+   • Remote caching disabled
+
+@opencode/theme:typecheck: cache hit, replaying logs 014a4525a25d47ec
+@opencode/theme:typecheck: $ bun check --no-script
+@opencode/legacy:typecheck: cache hit, replaying logs 1e470283cbcfc033
+@opencode/theme:typecheck: ✓ No type errors in 16 files [66.61ms]
+@opencode/legacy:typecheck: $ bun check --no-script
+@opencode/legacy:typecheck: ✓ No type errors in 5 files [173.46ms]
+@opencode/httpapi-codegen:typecheck: cache hit, replaying logs 63dae4744d22d2eb
+@opencode/httpapi-codegen:typecheck: $ bun check --no-script
+@opencode/httpapi-codegen:typecheck: ✓ No type errors in 12 files [423.88ms]
+@opencode/locale:typecheck: cache hit, replaying logs 37e9bf70813bd6dd
+@opencode/locale:typecheck: $ bun check --no-script
+@opencode/locale:typecheck: ✓ No type errors in 2 files [18.65ms]
+@opencode/nav-menus:typecheck: cache hit, replaying logs 9d569c888ba2f564
+@opencode/nav-menus:typecheck: $ bun check --no-script
+@opencode/nav-menus:typecheck: ✓ No type errors in 5 files [382.22ms]
+@opencode/files:typecheck: cache hit, replaying logs 68a64775f1d9ad97
+@opencode/files:typecheck: $ bun check --no-script
+@opencode/files:typecheck: ✓ No type errors in 1 file [141.78ms]
+@opencode/codemode:typecheck: cache hit, replaying logs 60ff61cb1860282a
+@opencode/util:typecheck: cache hit, replaying logs 807c183194f18240
+@opencode/codemode:typecheck: $ bun check --no-script
+@opencode/codemode:typecheck: ✓ No type errors in 29 files [429.28ms]
+@opencode/util:typecheck: $ bun check --no-script
+@opencode/util:typecheck: ✓ No type errors in 78 files [163.72ms]
+@opencode/update:typecheck: cache hit, replaying logs 0ea748f98aadf949
+@opencode/update:typecheck: $ bun check --no-script
+@opencode/update:typecheck: ✓ No type errors in 1 file [394.38ms]
+@opencode/http-recorder:typecheck: cache hit, replaying logs eae38cd04944c335
+@opencode/http-recorder:typecheck: $ bun check --no-script && bun check --no-script -p test/tsconfig.json
+@opencode/http-recorder:typecheck: ✓ No type errors in 14 files [84.66ms]
+@opencode/http-recorder:typecheck: ✓ No type errors in 19 files [108.84ms]
+@opencode/plugin-figma:typecheck: cache hit, replaying logs 0b05d7436e902026
+@opencode/plugin-figma:typecheck: $ bun check --no-script
+@opencode/plugin-figma:typecheck: ✓ No type errors in 199 files [172.59ms]
+@opencode/data-core:typecheck: cache hit, replaying logs 9b89839fc1db4d6c
+@opencode/data-core:typecheck: $ bun check --no-script
+@opencode/data-core:typecheck: ✓ No type errors in 29 files [208.26ms]
+@opencode/schema:typecheck: cache hit, replaying logs ac7fa494dbbb3dec
+@opencode/schema:typecheck: $ bun check --no-script
+@opencode/schema:typecheck: ✓ No type errors in 143 files [493.40ms]
+@opencode/ui:typecheck: cache hit, replaying logs a336157a83574e89
+@opencode/ui:typecheck: $ bun check --no-script
+@opencode/ui:typecheck: ✓ No type errors in 275 files [826.30ms]
+@opencode/data-server:typecheck: cache hit, replaying logs 0ca555a599ce5c1d
+@opencode/data-server:typecheck: $ bun check --no-script
+@opencode/data-server:typecheck: ✓ No type errors in 21 files [202.01ms]
+@opencode/ai:typecheck: cache hit, replaying logs b0d28df74086774d
+@opencode/ai:typecheck: $ bun check --no-script && bun check --no-script -p tsconfig.types.json && bun run script/promise-surface.ts
+@opencode/ai:typecheck: ✓ No type errors in 392 files [1.83s]
+@opencode/ai:typecheck: ✓ No type errors in 458 files [3.30s]
+@opencode/protocol:typecheck: cache hit, replaying logs 608784a47da82040
+@opencode/protocol:typecheck: $ bun check --no-script
+@opencode/site:typecheck: cache hit, replaying logs 7572a40364b5666a
+@opencode/protocol:typecheck: ✓ No type errors in 171 files [4.13s]
+@opencode/site:typecheck: $ bun check --no-script && bun --cwd textjs check --no-script
+@opencode/site:typecheck: ✓ No type errors in 581 files [1.74s]
+@opencode/site:typecheck: ✓ No type errors in 2 files [41.26ms]
+@opencode/data-app:typecheck: cache hit, replaying logs 3aefeb952a5d2b55
+@opencode/data-app:typecheck: $ bun check --no-script
+@opencode/data-app:typecheck: ✓ No type errors in 120 files [793.54ms]
+@opencode/client:typecheck: cache hit, replaying logs 1d6a00fd895658b2
+@opencode/client:typecheck: $ bun check --no-script
+@opencode/client:typecheck: ✓ No type errors in 194 files [2.86s]
+@opencode/data:typecheck: cache hit, replaying logs d418e6f199ab0593
+@opencode/plugin:typecheck: cache hit, replaying logs 59072fadee2f7716
+@opencode/data:typecheck: $ bun check --no-script
+@opencode/data:typecheck: ✓ No type errors in 9 files [40.40ms]
+@opencode/plugin:typecheck: $ bun check --no-script
+@opencode/plugin:typecheck: ✓ No type errors in 328 files [2.67s]
+@opencode/plugin-browser:typecheck: cache hit, replaying logs 4c65b64b8f407a33
+@opencode/plugin-browser:typecheck: $ bun check --no-script -p tsconfig.test.json
+@opencode/plugin-browser:typecheck: ✓ No type errors in 270 files [807.45ms]
+@opencode/latex:typecheck: cache hit, replaying logs 789a6d56a911d0da
+@opencode/latex:typecheck: $ bun check --no-script
+@opencode/latex:typecheck: ✓ No type errors in 80 files [196.82ms]
+@opencode/merman:typecheck: cache hit, replaying logs c1868a8da8f616c1
+@opencode/merman:typecheck: $ bun check --no-script
+@opencode/merman:typecheck: ✓ No type errors in 153 files [395.74ms]
+@opencode/core:typecheck: cache hit, replaying logs 9f816eaa301734ae
+@opencode/simulation:typecheck: cache hit, replaying logs 197a50b4c330e169
+@opencode/core:typecheck: $ bun check --no-script -b -p tsconfig.tests.json
+@opencode/core:typecheck: ✓ No type errors in 2,256 files across 2 projects [19.18s]
+@opencode/simulation:typecheck: $ bun check --no-script -b
+@opencode/simulation:typecheck: ✓ No type errors in 1,522 files across 2 projects [10.48s]
+@opencode/plugin-s3-artifacts:typecheck: cache hit, replaying logs a711fb93884423f1
+@opencode/plugin-s3-artifacts:typecheck: $ bun check --no-script
+@opencode/plugin-s3-artifacts:typecheck: ✓ No type errors in 1,186 files [7.31s]
+@opencode/plugin-vercel-artifacts:typecheck: cache hit, replaying logs fd01f20f4624834c
+@opencode/plugin-cloudflare-artifacts:typecheck: cache hit, replaying logs bf0d437ed79a8385
+@opencode/plugin-vercel-artifacts:typecheck: $ bun check --no-script
+@opencode/plugin-vercel-artifacts:typecheck: ✓ No type errors in 1,187 files [9.83s]
+@opencode/plugin-cloudflare-artifacts:typecheck: $ bun check --no-script
+@opencode/plugin-cloudflare-artifacts:typecheck: ✓ No type errors in 1,189 files [7.93s]
+@opencode/server:typecheck: cache hit, replaying logs cd76ae7eec5e1e1d
+@opencode/server:typecheck: $ bun check --no-script -b
+@opencode/server:typecheck: ✓ No type errors in 1,779 files across 2 projects [35.62s]
+@opencode/tui:typecheck: cache hit, replaying logs 7990cccff42a4db1
+@opencode/tui:typecheck: $ bun check --no-script -b
+@opencode/tui:typecheck: ✓ No type errors in 2,171 files across 2 projects [8.34s]
+@opencode/sdk:typecheck: cache hit, replaying logs b1fa929ffab191a0
+@opencode/sdk:typecheck: $ bun check --no-script -b
+@opencode/sdk:typecheck: ✓ No type errors in 1,740 files across 2 projects [16.14s]
+@opencode/cli-rs:typecheck: cache hit, replaying logs a0d6fcf63fb93c9a
+@opencode/cli-rs:typecheck: $ bun check --no-script
+@opencode/cli-rs:typecheck: ✓ No type errors in 1,184 files [6.50s]
+@opencode/cli:typecheck: cache hit, replaying logs 377989dc4d4b14bd
+@opencode/cli:typecheck: $ bun check --no-script -b
+@opencode/cli:typecheck: ✓ No type errors in 2,332 files across 2 projects [8.03s]
+
+ Tasks:    35 successful, 35 total
+Cached:    35 cached, 35 total
+  Time:    301ms >>> FULL TURBO
+
+exit=0
+
+## Lint changed
+# bun run lint:changed origin/main
+$ bun script/lint-changed.ts origin/main
+lint:changed: no changed TypeScript files since 78bd910eb3
+exit=0
+
+## Compose production config (BackAI base + UMBA overlays)
+# UMBA_PUBLIC_URL=https://code.example.com UMBA_PROVIDER_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= docker compose -f .umba/backai/docker-compose.yml -f deploy/compose.yaml -f deploy/compose.prod.yaml config
+name: backai
+services:
+  customer-app:
+    restart: unless-stopped
+    environment:
+      AF_STACK_AUTH_SECRET: 220843ad49df6ea4e4ac25d66a19a1fd9f3d64aaf678286ae400e4a1e8efe4e8
+      AF_STACK_MODE: saas
+      AF_STACK_SSO_CLIENT_ID: ""
+      AF_STACK_SSO_CLIENT_SECRET: ""
+      AF_STACK_SSO_DISCOVERY_URL: ""
+      AF_STACK_SSO_ISSUER: ""
+      AF_STACK_SSO_LABEL: ""
+      AF_STACK_SSO_SCOPES: ""
+      BETTER_AUTH_TRUSTED_ORIGINS: https://code.example.com,http://localhost:8088,http://127.0.0.1:8088
+      BETTER_AUTH_URL: https://code.example.com
+      DATABASE_URL: postgres://afstack:afstack@postgres:5432/afstack?sslmode=disable
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+      NEXT_PUBLIC_OPERATOR_URL: http://localhost:33000
+      NEXT_PUBLIC_RUNTIME_UI_URL: http://localhost:8081
+      NEXT_PUBLIC_RUNTIME_URL: http://localhost:8080
+      RUNTIME_URL: http://runtime:8080
+    logging:
+      driver: json-file
+      options:
+        max-file: "5"
+        max-size: 10m
+    networks:
+      default: null
+    build:
+      context: <repo>/.umba/backai
+      dockerfile: apps/customer-app/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+      runtime:
+        condition: service_started
+        required: true
+  gateway:
+    restart: unless-stopped
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETGID
+      - SETUID
+    cap_drop:
+      - ALL
+    environment:
+      BACKAI_CUSTOMER_APP_URL: http://customer-app:3000
+      BACKAI_RUNTIME_URL: http://runtime:8080
+      UMBA_BIN: /usr/local/bin/umba
+      UMBA_DATA_DIR: /data
+      UMBA_DEFAULT_MODEL: ""
+      UMBA_DESKTOP_ACCESS_TTL_SECONDS: "900"
+      UMBA_DESKTOP_CLIENT_ID: umba-code-desktop
+      UMBA_DESKTOP_CODE_TTL_SECONDS: "120"
+      UMBA_DESKTOP_FLOW_TTL_SECONDS: "600"
+      UMBA_DESKTOP_REDIRECT_URI: ""
+      UMBA_DESKTOP_REFRESH_TTL_SECONDS: "2592000"
+      UMBA_DISABLE_MODELS_FETCH: "true"
+      UMBA_ENGINE_READY_TIMEOUT_MS: "60000"
+      UMBA_ENGINE_UID_BASE: "20000"
+      UMBA_ENV: production
+      UMBA_EXTRA_MODELS: ""
+      UMBA_HOST: 0.0.0.0
+      UMBA_LOG_LEVEL: info
+      UMBA_MAX_PROMPT_CHARS: "100000"
+      UMBA_PORT: "8088"
+      UMBA_PROVIDER_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      UMBA_PUBLIC_URL: https://code.example.com
+      UMBA_TRUST_PROXY: "false"
+    logging:
+      driver: json-file
+      options:
+        max-file: "5"
+        max-size: 10m
+    networks:
+      default: null
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: volume
+        source: umba-data
+        target: /data
+        volume: {}
+    build:
+      context: <repo>/.umba/backai
+      dockerfile: deploy/Dockerfile.gateway
+      args:
+        ENGINE_BIN: packages/cli/dist/cli-linux-x64/bin/opencode
+    depends_on:
+      customer-app:
+        condition: service_started
+        required: true
+      runtime:
+        condition: service_started
+        required: true
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8088/api/umba/health
+      timeout: 5s
+      interval: 30s
+      retries: 3
+      start_period: 20s
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8088
+        published: "8088"
+        protocol: tcp
+  postgres:
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+    environment:
+      AF_STACK_APP_DB_PASSWORD: d50e36972cea4fc571b7c60093b076e6cefb413e5dc9d874
+      POSTGRES_MULTIPLE_DATABASES: afstack,agentfield
+      POSTGRES_PASSWORD: afstack
+      POSTGRES_USER: afstack
+    image: pgvector/pgvector:pg16
+    logging:
+      driver: json-file
+      options:
+        max-file: "5"
+        max-size: 10m
+    networks:
+      default: null
+    volumes:
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql/data
+        volume: {}
+      - type: bind
+        source: <repo>/.umba/backai/deploy/postgres/postgresql.conf
+        target: /etc/postgresql/postgresql.conf
+        read_only: true
+        bind: {}
+      - type: bind
+        source: <repo>/.umba/backai/scripts/postgres-init.sh
+        target: /docker-entrypoint-initdb.d/postgres-init.sh
+        read_only: true
+        bind: {}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U afstack
+      timeout: 3s
+      interval: 5s
+      retries: 10
+  runtime:
+    restart: unless-stopped
+    environment:
+      AF_STACK_AGENTFIELD_URL: http://agentfield:8080
+      AF_STACK_AUTH_SECRET: 220843ad49df6ea4e4ac25d66a19a1fd9f3d64aaf678286ae400e4a1e8efe4e8
+      AF_STACK_BROWSER_ALLOW_PRIVATE: ""
+      AF_STACK_DATABASE_URL: postgres://afstack_app:d50e36972cea4fc571b7c60093b076e6cefb413e5dc9d874@postgres:5432/afstack?sslmode=disable
+      AF_STACK_DEMO_MODE: auto
+      AF_STACK_GUARDRAILS_ENABLED: "true"
+      AF_STACK_HTTP_ADDR: :8080
+      AF_STACK_KMS_KEY: c7f54692fd1ccacf1a39f3eb223dbd0b951851bc8bdb0478834d0c1c50250cf9
+      AF_STACK_LITELLM_URL: http://litellm:4000
+      AF_STACK_LLM_GATEWAY_ADAPTER: remote
+      AF_STACK_LLM_REMOTE_TOKEN: ""
+      AF_STACK_LLM_REMOTE_URL: ""
+      AF_STACK_METRICS_ADDR: :9090
+      AF_STACK_MIGRATE_DATABASE_URL: postgres://afstack:afstack@postgres:5432/afstack?sslmode=disable
+      AF_STACK_MODE: saas
+      AF_STACK_MODERATION_BLOCK_PATTERNS: ""
+      AF_STACK_MODERATION_ENABLED: "true"
+      AF_STACK_MODULE_BILLING: "true"
+      AF_STACK_MODULE_MULTI_TENANCY: "true"
+      AF_STACK_OAUTH_ALLOWED_RETURN_ORIGINS: ""
+      AF_STACK_PII_PROVIDER: regex
+      AF_STACK_PII_REDACTION_ENABLED: "true"
+      AF_STACK_PRESIDIO_ANALYZER_URL: ""
+      AF_STACK_PRESIDIO_ANONYMIZER_URL: ""
+      AF_STACK_PUBLIC_URL: ""
+      AF_STACK_REMOTE_JOB_KINDS: ""
+      AF_STACK_S3_ACCESS_KEY: minio
+      AF_STACK_S3_ADAPTER: minio
+      AF_STACK_S3_BUCKET: af-stack
+      AF_STACK_S3_ENDPOINT: minio:9000
+      AF_STACK_S3_REGION: us-east-1
+      AF_STACK_S3_SECRET_KEY: minio-secret
+      AF_STACK_SANDBOX_ADAPTER: e2b
+      AF_STACK_TOOL_BROWSER: browser-use
+      AF_STACK_WORKLOAD_MODULES: ""
+      ANTHROPIC_API_KEY: ""
+      BROWSER_USE_URL: ""
+      DEEPSEEK_API_KEY: ""
+      GEMINI_API_KEY: ""
+      GROQ_API_KEY: ""
+      LITELLM_MASTER_KEY: <redacted-dev-placeholder>
+      LOG_FORMAT: json
+      LOG_LEVEL: info
+      MISTRAL_API_KEY: ""
+      OAUTH_GITHUB_CLIENT_ID: ""
+      OAUTH_GITHUB_CLIENT_SECRET: ""
+      OAUTH_GOOGLE_CLIENT_ID: ""
+      OAUTH_GOOGLE_CLIENT_SECRET: ""
+      OPENAI_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+      WORKLOAD_MODULES_PATH: /app/workload-modules
+    extra_hosts:
+      - host.docker.internal=host-gateway
+    logging:
+      driver: json-file
+      options:
+        max-file: "5"
+        max-size: 10m
+    networks:
+      default: null
+    user: "0:0"
+    build:
+      context: <repo>/.umba/backai
+      dockerfile: services/runtime/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+networks:
+  default:
+    name: backai_default
+volumes:
+  postgres-data:
+    name: backai_postgres-data
+  umba-data:
+    name: backai_umba-data
+exit=0
+
+## Helm lint
+# helm lint deploy/charts/umba-code
+==> Linting deploy/charts/umba-code
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+exit=0
+
+## Helm template
+# helm template umba-code deploy/charts/umba-code
+---
+# Source: umba-code/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: umba-code
+  labels:
+    helm.sh/chart: umba-code-0.1.0
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/instance: umba-code
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: false
+
+---
+# Source: umba-code/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: umba-code-config
+  labels:
+    helm.sh/chart: umba-code-0.1.0
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/instance: umba-code
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+data:
+  UMBA_ENV: "production"
+  UMBA_PUBLIC_URL: "https://code.example.com"
+  BACKAI_RUNTIME_URL: "http://runtime:8080"
+  BACKAI_CUSTOMER_APP_URL: "http://customer-app:3000"
+  UMBA_DESKTOP_CLIENT_ID: "umba-code-desktop"
+  UMBA_TRUST_PROXY: "false"
+  UMBA_DESKTOP_REDIRECT_URI: ""
+  UMBA_MAX_PROMPT_CHARS: "100000"
+  UMBA_ENGINE_UID_BASE: "20000"
+  UMBA_DEFAULT_MODEL: ""
+  UMBA_EXTRA_MODELS: ""
+
+---
+# Source: umba-code/templates/pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: umba-code-data
+  labels:
+    helm.sh/chart: umba-code-0.1.0
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/instance: umba-code
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+
+---
+# Source: umba-code/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: umba-code
+  labels:
+    helm.sh/chart: umba-code-0.1.0
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/instance: umba-code
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/instance: umba-code
+    app.kubernetes.io/component: gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+
+---
+# Source: umba-code/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: umba-code
+  labels:
+    helm.sh/chart: umba-code-0.1.0
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/instance: umba-code
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  # The gateway owns a local SQLite registry and in-process workspace engines;
+  # it does not support multiple replicas. Recreate avoids RWO volume races.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: umba-code
+      app.kubernetes.io/instance: umba-code
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: umba-code
+        app.kubernetes.io/instance: umba-code
+        app.kubernetes.io/component: gateway
+    spec:
+      serviceAccountName: umba-code
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: "umba-gateway:latest"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8088
+              protocol: TCP
+          env:
+            - name: UMBA_HOST
+              value: "0.0.0.0"
+            - name: UMBA_PORT
+              value: "8088"
+            - name: UMBA_DATA_DIR
+              value: "/data"
+            - name: UMBA_BIN
+              value: "/usr/local/bin/umba"
+          envFrom:
+            - configMapRef:
+                name: umba-code-config
+            - secretRef:
+                name: umba-code-secrets
+                optional: true
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /api/umba/health
+              port: http
+              scheme: HTTP
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+            successThreshold: 1
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+              - CHOWN
+              - DAC_OVERRIDE
+              - FOWNER
+              - KILL
+              - SETGID
+              - SETUID
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: umba-code-data
+        - name: tmp
+          emptyDir: {}
+exit=0
+
+## Kubectl client dry-run
+# kubectl apply --dry-run=client --validate=false -f deploy/k8s/umba-code.yaml
+serviceaccount/umba-code created (dry run)
+configmap/umba-code-config created (dry run)
+persistentvolumeclaim/umba-code-data created (dry run)
+deployment.apps/umba-code created (dry run)
+service/umba-code created (dry run)
+exit=0

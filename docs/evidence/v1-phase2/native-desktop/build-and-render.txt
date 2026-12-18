@@ -1,0 +1,49 @@
+# Native Rune desktop build and headless render
+# Date (UTC): 2026-12-18T06:50:27Z
+# Build command (from packages/desktop): OPENCODE_RUNE_BUNDLE_I18N=1 cargo build -p opencode-desktop --no-default-features --features knobs
+# Binary: target/debug/opencode-desktop (Mach-O arm64)
+sha256=f05ca653f55c5a8329ec30f9c12c348e63b006692079b734baf132418d226fca
+size_bytes=386470208
+
+## Build log tail (personal paths redacted)
+   |
+72 | pub fn open(s: &mut App, menu: PillMenu) {
+   |        ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `estimated_bytes` is never used
+  --> apps/desktop/src/session/media.rs:57:19
+   |
+47 | impl State {
+   | ---------- method in this implementation
+...
+57 |     pub(crate) fn estimated_bytes(&self) -> usize {
+   |                   ^^^^^^^^^^^^^^^
+
+warning: function `freeze` is never used
+   --> apps/desktop/src/surfaces/glitch/mod.rs:266:8
+    |
+266 | pub fn freeze(s: &mut App) {
+    |        ^^^^^^
+
+warning: `opencode-desktop` (lib) generated 3 warnings
+cargo(7795) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `opencode-desktop` (bin "opencode-desktop") generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 26m 55s
+BUILD_RC=0
+
+## Render command
+RUNE_DIRS_ROOT=<temp> ./target/debug/opencode-desktop --fixture apps/desktop/assets/fixture.json --scene <scene> --snap <file>.png --size 1440x900
+scenes: home session settings connect-signin-notice connect-failed streaming usage
+tree command: same with --tree docs/evidence/v1-phase2/native-desktop/settings-tree.txt
+
+## Tree assertions (from settings-tree.txt)
+      "text": "Automatic updates are disabled for this UMBA CODE build.",
+      "text": "Docker & Kubernetes Lifecycle",
+      "text": "UMBA Account",
+  "title": "UMBA CODE Dev",

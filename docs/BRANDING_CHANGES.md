@@ -8,13 +8,15 @@ The supplied UMBA lion mark was recolored to the OpenCode identity palette and c
 
 | Role | Dark mark | Light mark |
 | --- | --- | --- |
-| Background | Navy `#0B1322` | Cream `#F6F4EF` |
-| Base (lion) | Cream `#F6F4EF` | Navy `#0B1322` |
-| Details / mane | Gold `#C6A767` | Deep gold `#8C6F35` |
+| Background | Navy `#14243A` | Cream `#F7F5F0` |
+| Base (lion) | Cream `#F7F5F0` | Navy `#14243A` |
+| Details / mane | Gold `#B49A63` | Deep gold `#7D6938` |
+
+Phase 2 brand accents: Navy `#14243A`, Cream `#F7F5F0`, Gold `#B49A63`, Blue `#245B8F`.
 
 Source SVG pairs:
 
-- `packages/identity/mark.svg` (512×512, dark background `#0B1322`, base `#F6F4EF`, details `#C6A767`) and `packages/identity/mark-light.svg` (light background `#F6F4EF`, base `#0B1322`, details `#8C6F35`); both have `<title>UMBA CODE</title>` and `aria-label="UMBA CODE"`.
+- `packages/identity/mark.svg` (512×512, dark background `#14243A`, base `#F7F5F0`, details `#B49A63`) and `packages/identity/mark-light.svg` (light background `#F7F5F0`, base `#14243A`, details `#7D6938`); both have `<title>UMBA CODE</title>` and `aria-label="UMBA CODE"`.
 - `.github/assets/logo-ornate-dark.png` and `.github/assets/logo-ornate-light.png` (README banner, 784×176 PNG): the recolored mark beside styled "UMBA CODE" wordmark text. The dark-theme banner uses the dark mark with cream title and gold subtitle; the light-theme banner uses the light mark with navy title and deep-gold subtitle. PNG is used instead of an SVG with an embedded base64 mark because the embedded light SVG was invalid, which broke the GitHub README logo.
 
 Raster assets regenerated from the SVG mark (all PNGs verified readable with the expected dimensions and RGB/RGBA mode):
@@ -29,11 +31,11 @@ The UMBA Gateway console uses the same lion mark in its sidebar header, sign-in 
 
 ## UI palette and loading surfaces
 
-- Desktop theme `packages/desktop/apps/desktop/assets/theme.json`: `oc-2` palette rebalanced toward navy-tinted neutrals and blues, with a `gold-*` scale appended (`gold-400 #d4b878`, `gold-500 #bfa05e`, `gold-600 #a58648`, `gold-700 #866a36`).
+- Desktop theme `packages/desktop/apps/desktop/assets/theme.json`: `oc-2` palette rebalanced toward navy-tinted neutrals and blues, with a `gold-*` scale centered on Phase 2 gold (`gold-400 #c9b17a`, `gold-500 #b49a63`, `gold-600 #99804d`, `gold-700 #7d673b`) and a `blue-*` scale centered on Blue (`blue-400 #7fa7cd`, `blue-600 #245b8f`).
 - `packages/desktop/apps/desktop/assets/themes.json`: default `oc-2` theme renamed `UMBA CODE`.
-- Desktop loading/PWA shell `packages/desktop/apps/web/index.html` and `boot.js`: theme-color and first-paint skeleton surfaces now use cream `#f6f4ef` for light mode and navy `#0b1322` for dark mode, with navy-tinted borders/text.
+- Desktop loading/PWA shell `packages/desktop/apps/web/index.html` and `boot.js`: theme-color and first-paint skeleton surfaces use Phase 2 cream `#f7f5f0` for light mode and navy `#14243a` for dark mode, with navy-tinted borders/text.
 - PWA manifests: `packages/desktop/apps/web/pwa/manifest.webmanifest` uses cream light colors and navy dark colors; `packages/ui/src/assets/favicon/site.webmanifest` uses navy theme/background colors.
-- Gateway console `umba/gateway/console/styles.css` and `index.html`: navy/gold console palette aligned with the desktop-auth pages (`--accent:#c6a767`); manifest theme/background `#0b1322`.
+- Gateway console `umba/gateway/console/styles.css` and `index.html`: Phase 2 navy/cream/gold console palette aligned with the desktop-auth pages (`--accent:#b49a63`, `--blue:#245b8f` for informational states); manifest theme/background `#14243a`. `desktop-auth.css` uses navy `#14243a`, panel `#1c2f47`, gold `#b49a63`, blue `#245b8f`.
 - Localized product names: `packages/desktop/crates/opencode-i18n/locales/rune/en.json` (50 `UMBA CODE` references) and `official/en.json` (83 references) carry UMBA CODE naming, description, copyright, and website; remaining upstream-provider references stay intentional. Non-English locale catalogs were not revised in V1.
 
 ## Product name and metadata
@@ -90,8 +92,8 @@ User-visible names and copyright were updated in build, packaging, and installer
 ## Preserved upstream identifiers and known release risk
 
 - The `@opencode/*` package names, internal import specifiers, data/config directories (`opencode` config/schema identifiers, environment variable names like `OPENCODE_CONFIG_CONTENT`, `OPENCODE_RUNE_*`, `OPENCODE_UPDATE*`), protocol/schema fields, provider/model IDs, and internal CLI command/config names remain upstream-compatible for syncs and third-party plugins.
-- `packages/desktop/features/updater/src/config.rs` still defaults its updater feed to `https://opencode.ai/update` with upstream trust policies and signing identifiers. Until UMBA CODE operates its own signed release feed and updater trust policy, auto-updates must be disabled or the feed overridden for controlled builds; a UMBA CODE-branded install must not silently apply an upstream build. This is a documented V1 release blocker (see `docs/V1_RELEASE_READINESS.md` and `docs/KNOWN_LIMITATIONS.md`), not silently changed here because signing keys/feed infrastructure are external to this repository.
-- The updater fallback strings were rebranded to UMBA CODE, but the updater pipeline, feed protocol, and state machine were not functionally altered or end-to-end tested in this environment.
+- **Updater feed/trust (Phase 2 hardened; release blocker remains external):** `packages/desktop/features/updater/src/config.rs` no longer defaults to any feed. Production builds require compile-time `UMBA_UPDATE_FEED_URL`, `UMBA_UPDATE_ED25519_PUBLIC_KEYS`, and the OS signing identity (`UMBA_UPDATE_MAC_TEAM_ID` on macOS, `UMBA_UPDATE_WINDOWS_PUBLISHERS` on Windows); missing/invalid values disable auto-updates and trust checks fail closed. Upstream OpenCode/Anomaly update hosts are rejected, signatures + monotonic sequence are mandatory on configured production feeds, and unsigned non-loopback feeds are debug-only/loopback-gated. Because no UMBA signed release feed or signing keys exist in this repository, production auto-updates remain disabled and publishing them is a release blocker (see `docs/V1_RELEASE_READINESS.md` and `docs/KNOWN_LIMITATIONS.md`).
+- The updater fallback strings were rebranded to UMBA CODE and the feed/trust configuration now fails closed without an UMBA signed feed. The updater apply pipeline, feed infrastructure, and signed-feed end-to-end flow remain unverified in this environment because no signed feed/keys exist.
 
 ## Not changed (intentionally)
 

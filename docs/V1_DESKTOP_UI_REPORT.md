@@ -5,9 +5,9 @@
 This report audits the user-visible interface work for the desktop-first V1:
 
 - **Browser-rendered surfaces** served by the gateway that participate in the desktop account journey and the retained web console: `/` (UMBA Console sign-in), `/desktop-auth/authorize` (system-browser sign-in/create-account), and `/desktop-auth/callback` (verification result). These are screenshot-verified.
-- **Desktop product surfaces** in source: OpenCode Desktop (Rune) branding assets, themes, loading shell, PWA/favicon manifests, window/title/about/settings/updater strings, installer/package metadata, and the two plugin UI halves (`umba-account`, `umba-lifecycle`). These are verified by source inspection, image dimension checks, unit tests and desktop guardrails, **not** by rendering the native window.
+- **Desktop product surfaces**: OpenCode Desktop (Rune) branding assets, themes, loading shell, PWA/favicon manifests, window/title/about/settings/updater strings, installer/package metadata, and the two plugin UI halves (`umba-account`, `umba-lifecycle`). These are verified by source inspection, image dimension checks, unit tests, desktop guardrails **and** by building and rendering the real macOS arm64 native binary offscreen (fixture scenes: home, session, settings, connect-signin-notice, connect-failed, streaming, usage + live element tree). Installers/OS keychain/updater UI remain unbuilt/unrendered.
 
-**Native UI limitation**: the Rune desktop workspace could not be built, launched, or screenshotted on this host (no prebuilt web bundle, no `pwsh`, constrained Rust/Rune dependency fetch and host memory/disk). No native desktop screenshots, OS keychain dialogs, installers, or updater UI were rendered. This report makes no visual claim about native windows on macOS, Windows, or Linux.
+**Native UI scope verified this pass**: the real Rune binary (`BUILD_RC=0`) rendered 7 fixture scenes to 1440×900 PNGs under `docs/evidence/v1-phase2/native-desktop/` and dumped a live element tree confirming window title `"UMBA CODE Dev"`, settings entries `"UMBA Account"` and `"Docker & Kubernetes Lifecycle"`, and updater copy `"Automatic updates are disabled for this UMBA CODE build."` Interactive native clicks, OS keychain dialogs, installers, and the updater UI were not exercised. No signed installers were packaged; Windows/Linux builds are unavailable on this host.
 
 ## Screenshot evidence
 
@@ -30,15 +30,17 @@ Implemented restricted UMBA palette with navy, near-black/cream, and restrained 
 
 | Role | Dark surfaces | Light surfaces |
 | --- | --- | --- |
-| Background | Navy `#0B1322` | Cream `#F6F4EF` |
-| Base artwork | Cream `#F6F4EF` | Navy `#0B1322` |
-| Details / gold | Gold `#C6A767` | Deep gold `#8C6F35` |
+| Background | Navy `#14243A` | Cream `#F7F5F0` |
+| Base artwork | Cream `#F7F5F0` | Navy `#14243A` |
+| Details / gold | Gold `#B49A63` | Deep gold `#7D6938` |
 
-The gateway console/auth pages use dark navy backgrounds/tokens (`--bg-navy: #101828`, `--bg: #0b0d12` in console CSS, etc.) with gold accents. The upstream OpenCode layout, component structure, navigation, keybindings, and typography system are **not redesigned** — only color/identity tokens and user-facing identity strings were changed where needed. `docs/BRANDING_CHANGES.md` has the complete per-file list.
+Phase 2 brand accents: Navy `#14243A`, Cream `#F7F5F0`, Gold `#B49A63`, Blue `#245B8F`.
+
+The gateway console/auth pages use Phase 2 navy/cream/gold/blue tokens (`--bg: #14243a`, `--bg-raised: #1a2d45`, `--accent: #b49a63`, `--blue: #245b8f` in console CSS; `--bg: #0f1c2e`, `--bg-navy: #14243a`, `--gold: #b49a63`, `--blue: #245b8f` in desktop-auth CSS). The upstream OpenCode layout, component structure, navigation, keybindings, and typography system are **not redesigned** — only color/identity tokens and user-facing identity strings were changed where needed. `docs/BRANDING_CHANGES.md` has the complete per-file list.
 
 ### Assets, manifests and bundles
 
-- Source marks: `packages/identity/mark.svg` (512×512, `#0B1322` bg / `#F6F4EF` base / `#C6A767` details) and `mark-light.svg` (`#F6F4EF` / `#0B1322` / `#8C6F35`), with `<title>UMBA CODE</title>` and `aria-label="UMBA CODE"`. PNG variants regenerated and verified for dimensions/readability.
+- Source marks: `packages/identity/mark.svg` (512×512, `#14243A` bg / `#F7F5F0` base / `#B49A63` details) and `mark-light.svg` (`#F7F5F0` / `#14243A` / `#7D6938`), with `<title>UMBA CODE</title>` and `aria-label="UMBA CODE"`. PNG variants regenerated and verified for dimensions/readability.
 - README banners: `.github/assets/logo-ornate-dark.png` and `logo-ornate-light.png` (784×176) with UMBA CODE wordmark and tagline styling.
 - Desktop/PWA/favicon icons: `packages/desktop/apps/web/pwa/icons/*`, `packages/ui/src/assets/favicon/*`, desktop `assets/icon-dev` and `icon-prod` PNG/ICO/ICNS icons validated by decoding; theme `oc-2` renamed `UMBA CODE` in `theme.json`/`themes.json`; embedded first-frame favicon palette verified.
 - Web loading shell: `packages/desktop/apps/web/index.html` title/apple title and `boot.js` colors updated; manifests `packages/desktop/apps/web/pwa/manifest.webmanifest`, `packages/ui/src/assets/favicon/site.webmanifest`, `services/site/public/site.webmanifest` use `name: UMBA CODE`, `short_name: UMBA`.
@@ -71,9 +73,8 @@ The gateway console/auth pages use dark navy backgrounds/tokens (`--bg-navy: #10
 
 ## What is not verified / remaining UI work
 
-1. **Native desktop rendering and interactions** (window chrome, title bar, settings pages, dialogs, toasts, onboarding/connect screen, updater prompts, OS keychain prompts) were not built/run/screenshotted here. Source/tests/guardrails passed, but visual polish/accessibility on real Rune windows remains to be exercised.
-2. **Platform installers/bundles**: macOS `.app`/`.dmg`/`.icns`, Windows installer/`.ico`/executable metadata, and Linux `.deb`/`.rpm`/AppImage packages were updated in scripts/assets and decoded statically, but not packaged, installed, or launched. Windows/Linux/macOS native surfaces are all unverified at runtime.
-3. **Updater UI/feed**: fallback strings are rebranded, but the update pipeline still defaults to `https://opencode.ai/update` with upstream trust/signing identifiers. Auto-update must be disabled or redirected to a UMBA-owned signed feed before release; an upstream update could replace branding/behavior. This is a **release blocker** (see `V1_RELEASE_READINESS.md`).
-4. **Localization**: only English desktop locale catalogs and the root README were updated; non-English locale catalogs and localized READMEs remain upstream-branded. Some internal strings/identifiers remain `opencode`-named by design for compatibility.
-5. **Full-page screenshot artifact**: in-app browser full-page captures duplicated content while stitching; only viewport screenshots were kept. No native desktop UI screenshot exists to include.
-6. **No UI redesign scope creep**: existing OpenCode components, navigation and feature set were preserved; no new visual framework was introduced.
+1. **Native interactive surfaces**: the real Rune binary was built and rendered offscreen fixture scenes (home, session, settings, connect notices/failure, streaming, usage) on macOS arm64, but interactive clicks, OS keychain dialogs, updater prompts/toasts, onboarding/connect flows and live window chrome on real Rune windows were not exercised. No signed installers were packaged; `.app`/`.dmg`/`.icns`, Windows installer/`.ico`, and Linux `.deb`/`.rpm`/AppImage metadata were updated statically but not packaged, installed, or launched. Windows/Linux builds unavailable on this host.
+2. **Updater UI/feed**: fallback strings are rebranded and Phase 2 updater config no longer defaults to an upstream feed. Production auto-updates stay disabled unless compile-time `UMBA_UPDATE_FEED_URL`, Ed25519 keys, and OS signing identity are supplied; upstream hosts are rejected and signatures/monotonic sequence are required. No signed UMBA feed/keys exist in this repo, so releasing auto-updates remains a **release blocker** (see `V1_RELEASE_READINESS.md`).
+3. **Localization**: only English desktop locale catalogs and the root README were updated; non-English locale catalogs and localized READMEs remain upstream-branded. Some internal strings/identifiers remain `opencode`-named by design for compatibility.
+4. **Full-page screenshot artifact**: in-app browser full-page captures duplicated content while stitching; only viewport screenshots were kept. Native desktop UI screenshots exist as offscreen PNGs under `docs/evidence/v1-phase2/native-desktop/` but interactive native surfaces were not captured.
+5. **No UI redesign scope creep**: existing OpenCode components, navigation and feature set were preserved; no new visual framework was introduced.

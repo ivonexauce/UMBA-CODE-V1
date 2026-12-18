@@ -44,7 +44,7 @@ Safety properties implemented and tested:
 
 - `umba/tests/desktop-lifecycle-plugin.test.ts`: 21 tests covering read-only diagnostics argv, build/run allow-listed flags without shell/socket exposure, compose lifecycle validation, destructive cleanup preserving named volumes and requiring confirmation, action/input rejection (unknown actions, unsafe names, credential-shaped inputs), production detection/typed confirmation, `authorizePlan` gating, plan explanation/escaped command display, strict result summarization (success only with ok/code 0/no timeout), controller preview/start/confirmation/error/dispose flows, settings normalization, credential-free manifest/Helm values generation, and complete I18n key/label coverage. (Some tests cover Kubernetes; see `V1_KUBERNETES_LIFECYCLE.md`.)
 - `umba/tests/desktop-deploy.test.ts`: 9 tests covering Compose base/dev/prod invariants, exclusions, runtime volume/port resets, no Docker socket exposure, mock-llm hardening, env example keys, prod HTTPS requirement/error, `deploy.sh` profile selection/missing BackAI behavior with fake `docker`, shell syntax checks, manifest/chart invariants, and default file-path resolution.
-- `cd umba && bun test` passes 117 tests total; desktop guardrails pass 14/14.
+- `cd umba && bun test` passes 131 tests total; desktop guardrails pass 14/14.
 
 ## Verification performed (2026-12-18)
 
@@ -57,7 +57,7 @@ Safety properties implemented and tested:
 
 ## Not verified / limitations
 
-- **Full Compose stack build/start** (`deploy.sh build` for BackAI services and `deploy.sh up -d postgres runtime customer-app gateway`) was not executed end-to-end on this host. The `dev` and `prod` overlays were rendered/validated statically and via tests, not launched as Compose projects; the hardening flags were not runtime-tested against an attack.
+- **Full Compose stack build/start** (`deploy.sh build` for BackAI services and `deploy.sh up -d postgres runtime customer-app gateway`) was not executed end-to-end on this host. The `dev` and `prod` overlays were rendered/validated statically and via tests; full Compose `up` not launched. The **gateway hardening flags were runtime-tested**: a real `umba-gateway` container with current source/console mounted read-only reached `healthy`, returned health `{"status":"ok","backai":true}`, strict security headers (CSP/HSTS/X-Frame-Options DENY/nosniff/Permissions-Policy), rejected Basic+cookie with `401 INVALID_TOKEN` and cookie-only with `401 UNAUTHENTICATED` (no cookie fallback), rejected invalid `/desktop-auth/authorize` params with `400`, and showed read-only rootfs, six capabilities (CHOWN/DAC_OVERRIDE/FOWNER/KILL/SETGID/SETUID), `no-new-privileges`, isolated network and tmpfs `/data`/`/tmp`. Evidence: `docs/evidence/v1-phase2/docker-gateway/runtime-probe.txt`.
 - **Desktop plugin Docker actions** were verified with unit tests using fake process runners and planning tests, not clicked through a built desktop app with a live Docker daemon. Docker CLI version observed on this host: Docker Compose v5.7.1.
 - **Docker image build** of the gateway was not rebuilt in this pass (previous build recorded in docs). No signed/pushed registry images are provided.
 - **TLS/reverse proxy** for `prod` is operator-provided and not configured/executed here. Port 8088 exposes plain HTTP and must stay on loopback behind TLS proxy.

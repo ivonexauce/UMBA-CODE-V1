@@ -136,9 +136,9 @@ Run all UMBA + gateway Bun tests from the `umba` directory:
 
 ```bash
 cd umba
-bun test            # 117 tests across 9 files (2026-12-18)
+bun test            # 131 tests across 10 files (2026-12-18)
 bun test tests      # desktop plugins, branding, deploy/K8s/Helm: 73 tests, 4 files
-cd gateway && bun test   # gateway: 44 tests, 5 files
+cd gateway && bun test   # gateway: 58 tests, 6 files
 ```
 
 - `umba/gateway/test`: request validation helpers (`safeRelativePath`, `requireString`, `optionalString`, `readJson`, `slugify`, UUID/session ID checks, path/query encoding), BackAI cookie sanitization and model selection, console static-asset security invariants (no `innerHTML`/inline handlers, CSP-compatible self-hosted assets, manifest/logo presence), provider management (`validateProviderId`, `validateProviderPackage`, `validateProviderSettings`, `validateProviderModels`, `resolveModelRef`), and the desktop-auth broker (`desktop-auth.test.ts`: PKCE/state/PKCE-vector, one-time code/token hashing/encryption, refresh rotation/reuse revocation, logout/revoke, branded escaped pages, cross-origin rejection, input validation, invalid-bearer no cookie fallback).
@@ -197,7 +197,7 @@ Environment: `UMBA_BASE_URL` (default `http://localhost:8088`). The script creat
 
 The console was exercised in a real browser (in-app browser against `http://localhost:8088`): sign-up → auto workspace/project creation → session prompt → tool call file creation → Files preview → Git status/diff → API keys modal (create/list) → Account modal (tenant/entitlements/models) → sign out → sign in again with workspace restored. No console errors were observed. This was a manual verification, not an automated browser test suite.
 
-The desktop-first iteration also captured four 1600×1200 viewport screenshots of the gateway-served browser surfaces (`/`, `/desktop-auth/authorize` sign-in and create-account tabs, `/desktop-auth/callback` verified) and exercised a live sign-up → callback → PKCE exchange → refresh rotation/reuse → logout flow via the desktop-auth API; see `docs/evidence/v1-ui-audit/README.md`. Native desktop UI could not be built/screenshotted on this host (see `KNOWN_LIMITATIONS.md`).
+The desktop-first iteration also captured four 1600×1200 viewport screenshots of the gateway-served browser surfaces (`/`, `/desktop-auth/authorize` sign-in and create-account tabs, `/desktop-auth/callback` verified) and exercised a live sign-up → callback → PKCE exchange → refresh rotation/reuse → logout flow via the desktop-auth API; see `docs/evidence/v1-ui-audit/README.md`. The real macOS arm64 Rune binary was built and rendered offscreen fixture scenes under `docs/evidence/v1-phase2/native-desktop/` (window title and UMBA Account/settings entries confirmed via live element tree); interactive native clicks, OS keychain dialogs, installers, and updater UI were not exercised. |
 
 ## Deployment artifact validation
 
@@ -208,7 +208,7 @@ UMBA_DEPLOY_PROFILE=prod UMBA_PUBLIC_URL=https://code.example.com umba/scripts/d
 
 helm lint deploy/charts/umba-code
 helm template umba-code deploy/charts/umba-code >/dev/null
-kubectl apply --dry-run=client --validate=false -f deploy/k8s/umba-code.yaml   # dry-run only; does not touch a cluster
+kubectl apply --dry-run=client --validate=false -f deploy/k8s/umba-code.yaml   # dry-run validates the manifest; a live kind deployment was also verified (1/1 rollout, health 200, strict 401, read-only rootfs, six caps, NoNewPrivs 1; cleaned up) — see docs/evidence/v1-phase2/kubernetes/
 ```
 
 These require Docker Compose (for the first three) and optionally Helm/kubectl for the advanced Kubernetes/Helm artifacts. No live Kubernetes deployment is part of the local workflow unless you explicitly apply/build an image yourself.

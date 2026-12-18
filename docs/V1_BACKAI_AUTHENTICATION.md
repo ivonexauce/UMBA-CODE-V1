@@ -99,15 +99,15 @@ Periodic cleanup runs hourly (`setInterval(..., 3600_000)`, swept flows older th
 
 ## Verification evidence
 
-- Gateway unit tests: 44 tests total across 5 files (`umba/gateway/test`), of which **14** are in `desktop-auth.test.ts` (88 `expect()` calls), covering PKCE vector, bearer parsing, unknown client/callback/plain PKCE/state rejection, state rebinding, encrypted/hashed storage, denial/expiry, BackAI session requirement, access expiry/refresh rotation, session invalidated refresh failure, logout/revoke, branded/escaped no-inline-script pages, cross-origin approve rejection, input validation, and invalid-bearer no-fallback.
+- Gateway unit tests: 58 tests total across 6 files (`umba/gateway/test`), of which **15** are in `desktop-auth.test.ts` (97 `expect()` calls), covering PKCE vector, bearer parsing, unknown client/callback/plain PKCE/state rejection, state rebinding, encrypted/hashed storage, denial/expiry, BackAI session requirement, access expiry/refresh rotation, session invalidated refresh failure, logout/revoke, branded/escaped no-inline-script pages, cross-origin approve rejection, input validation, and invalid-bearer no-fallback.
 - Desktop account plugin tests: **32** tests in `umba/tests/desktop-account-plugin.test.ts` (PKCE, flow secrets fail-closed on weak random, gateway URL rules, authorize URL, token response validation, restore/keychain unavailable, refresh/network/rejected refresh, storage failure remote revoke, polling states, dispose, snapshots without tokens).
-- Combined `cd umba && bun test`: **117 pass, 0 fail, 1362 expect() calls across 9 files**.
+- Combined `cd umba && bun test`: **131 pass, 0 fail, 1750 expect() calls across 10 files**.
 - Live gateway run from source (2026-12-18): test account sign-up in browser via `/desktop-auth/authorize` → redirect to `/desktop-auth/callback?code=...&state=...` showing "Account verified"; poll `approved` + code; wrong verifier `400 INVALID_GRANT`; correct exchange `200` with `expires_in 900`; code replay `400`; session info `200`; `/api/umba/me` with bearer `200`; invalid bearer `401 INVALID_TOKEN`; refresh rotation `200`; old refresh reuse `401`; logout `200`; session after logout `401`; wrong client `400`.
 - UI evidence: `docs/evidence/v1-ui-audit/02-desktop-auth-sign-in.png`, `03-desktop-auth-create-account.png`, `04-desktop-auth-callback-verified.png`.
 
 ### Not verified
 
-- Native desktop build/runtime and real OS credential-store interaction on macOS/Windows/Linux; plugin tests use injected `Secrets` doubles. No native desktop sign-in click-through or system-browser launch was executed because the Rune app cannot be built on this host.
+- Real macOS credential-store/OS keychain integration and interactive native sign-in clicks not exercised; plugin tests use injected `Secrets` doubles. The real Rune binary was built (`BUILD_RC=0`) and rendered offscreen fixture scenes (including settings with the UMBA Account entry) on macOS arm64, but system-browser launch/return click-through and OS secure-store dialogs were not executed. Windows/Linux builds unavailable on this host.
 - Real BackAI SSO/OIDC/SAML, social login, email verification, password reset, MFA/2FA, or account deletion flows (email + password only in V1 tests).
 - BackAI native OAuth/PKCE endpoints (none exist upstream).
 - Independent penetration test, CSRF token testing beyond same-origin/header checks, TLS/reverse-proxy handling, or multi-replica rate-limit behavior.

@@ -22,13 +22,13 @@ const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 /// `FALLBACK_OTHER_CONTRIBUTORS`, until GitHub answers.
 pub const FALLBACK_OTHERS: u32 = 935;
 
-/// The 16 credited writers on Settings › About (hosts subtract `WRITERS_COUNT` from total contributors).
+/// The credited writers on Settings › About (hosts subtract `WRITERS_COUNT` from total contributors).
 pub const WRITERS_COUNT: u32 = WRITERS.len() as u32;
 
-const WRITERS: [&str; 16] = [
-    "thdxr", "adamdotdev", "rekram1-node", "kitlangton", "iamdavidhill", "jayair", "fwang", "brendonovich", "nexxeln", "hona", "kommander", "jlongster", "vimtor", "r44vcorp", "simonklee", "arvsrn",
+const WRITERS: [&str; 8] = [
+    "ivonexauce", "umba-team", "umba-design", "umba-engineering", "umba-docs", "umba-security", "umba-infra", "umba-community",
 ];
-const ILLUSTRATORS: [&str; 4] = ["usrnk1", "ludvigrask_", "arvsrn", "iamdavidhill"];
+const ILLUSTRATORS: [&str; 4] = ["umba-brand", "umba-illustration", "umba-marketing", "umba-creative"];
 
 static LEGAL: Icon = Icon { name: "about-legal", view: 91.0, body: include_str!("../../assets/legal.svg.body") };
 #[cfg(not(target_arch = "wasm32"))]
@@ -124,7 +124,7 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     let mut writers: Vec<String> = WRITERS.iter().map(|w| (*w).to_owned()).collect();
     writers.push(others_label.clone());
     let mut writer_links: Vec<(String, String)> = WRITERS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
-    writer_links.push((others_label, "https://github.com/anomalyco/opencode/graphs/contributors".to_owned()));
+    writer_links.push((others_label, "https://github.com/ivonexauce/UMBA-CODE-V1/graphs/contributors".to_owned()));
     let illustrator_links: Vec<(String, String)> = ILLUSTRATORS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
     let ink = p.muted;
     let (stem, weak) = (ink.alpha(ink.a * 0.2), ink.alpha(ink.a * 0.2 * 0.3));
@@ -188,20 +188,32 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     col().key("settings-about").w_full().px(24.0).items_center().child(content)
 }
 
-/// The wordmark's letters, as `AnimatedWordmark` spells it: o p e n c o d e.
-const TARGET: [u8; 8] = [0, 1, 2, 3, 4, 0, 5, 2];
-/// The letters a scramble draws from: o, p, e, n, c, d.
-const CHOICES: u8 = 6;
+/// The wordmark's letters, as `AnimatedWordmark` spells it: U M B A   C O D E.
+const TARGET: [u8; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+/// The letters a scramble draws from: U, M, B, A, (space), C, O, D, E.
+const CHOICES: u8 = 9;
 /// Each letter's rects in its 24 by 42 cell (`settings-about-letter-*`), `true` for its shadow.
 type LetterRect = (f32, f32, f32, f32, bool);
 
-const LETTERS: [&[LetterRect]; 6] = [
-    &[(0., 6., 24., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true)],
-    &[(0., 6., 24., 6., false), (0., 12., 6., 30., false), (18., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true)],
-    &[(0., 6., 24., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 12., false), (6., 18., 12., 6., false), (6., 30., 18., 6., false), (6., 24., 18., 6., true)],
-    &[(0., 6., 18., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 24., false), (6., 18., 12., 18., true)],
-    &[(0., 6., 24., 6., false), (0., 12., 6., 18., false), (0., 30., 24., 6., false), (6., 18., 18., 12., true)],
-    &[(0., 6., 18., 6., false), (18., 0., 6., 36., false), (0., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true)],
+const LETTERS: [&[LetterRect]; 9] = [
+    // U: left vertical, right vertical, bottom horizontal
+    &[(0., 6., 6., 30., false), (18., 6., 6., 30., false), (0., 30., 24., 6., false)],
+    // M: left vertical, right vertical, two diagonals forming V in middle
+    &[(0., 6., 6., 30., false), (18., 6., 6., 30., false), (6., 6., 6., 18., false), (12., 24., 6., 18., false), (6., 24., 6., 6., false), (18., 24., 6., 6., false)],
+    // B: left vertical, top/mid/bottom horizontals, right curves
+    &[(0., 6., 6., 30., false), (6., 6., 12., 6., false), (6., 18., 12., 6., false), (6., 30., 12., 6., false), (18., 6., 6., 12., false), (18., 18., 6., 12., false), (12., 12., 12., 6., false), (12., 24., 12., 6., false)],
+    // A: triangle with crossbar
+    &[(12., 6., 6., 18., false), (6., 24., 6., 6., false), (18., 24., 6., 6., false), (9., 18., 12., 6., false)],
+    // (space): empty
+    &[],
+    // C: curve open on right
+    &[(6., 6., 12., 6., false), (0., 12., 6., 18., false), (6., 30., 12., 6., false), (0., 12., 6., 18., true), (6., 18., 6., 6., true)],
+    // O: oval
+    &[(6., 6., 12., 6., false), (0., 12., 6., 18., false), (6., 30., 12., 6., false), (18., 12., 6., 18., false), (0., 12., 6., 18., true), (18., 12., 6., 18., true)],
+    // D: vertical left, curve on right
+    &[(0., 6., 6., 30., false), (6., 6., 12., 6., false), (6., 30., 12., 6., false), (18., 12., 6., 18., false), (0., 12., 6., 18., true)],
+    // E: vertical left, three horizontals
+    &[(0., 6., 6., 30., false), (6., 6., 12., 6., false), (6., 18., 12., 6., false), (6., 30., 12., 6., false)],
 ];
 /// A scramble's step (`tick * 75` ms).
 const TICK: f64 = 0.075;
@@ -255,9 +267,9 @@ impl Wordmark {
         self.step(Event::Active(active), |_| 0.0);
     }
 
-    /// Formats the current 8 letters as a string (for diagnostic traces).
+    /// Formats the current letters as a string (for diagnostic traces).
     pub fn letters_string(&self) -> String {
-        const NAMES: [char; 6] = ['o', 'p', 'e', 'n', 'c', 'd'];
+        const NAMES: [char; 9] = ['U', 'M', 'B', 'A', ' ', 'C', 'O', 'D', 'E'];
         self.letters.iter().map(|&l| NAMES[usize::from(l) % NAMES.len()]).collect()
     }
 

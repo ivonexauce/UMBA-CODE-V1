@@ -96,6 +96,47 @@ db.exec(`
     updated_at INTEGER NOT NULL,
     UNIQUE(workspace_id, provider_id)
   );
+  CREATE TABLE IF NOT EXISTS desktop_auth_flows (
+    state TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    code_challenge TEXT NOT NULL,
+    code_challenge_method TEXT NOT NULL DEFAULT 'S256',
+    status TEXT NOT NULL DEFAULT 'pending',
+    tenant_id TEXT,
+    user_id TEXT,
+    email TEXT,
+    name TEXT,
+    session_enc TEXT,
+    code_hash TEXT,
+    code_enc TEXT,
+    code_expires_at INTEGER,
+    code_used_at INTEGER,
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS desktop_auth_sessions (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    email TEXT,
+    name TEXT,
+    session_enc TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_refreshed_at INTEGER NOT NULL,
+    revoked_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS desktop_auth_tokens (
+    token_hash TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES desktop_auth_sessions(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    revoked_at INTEGER,
+    replaced_by TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS desktop_auth_tokens_session ON desktop_auth_tokens(session_id);
+  CREATE INDEX IF NOT EXISTS desktop_auth_sessions_expiry ON desktop_auth_sessions(revoked_at, created_at);
 `)
 for (const suffix of ["-wal", "-shm"]) {
   const file = `${dbPath}${suffix}`
@@ -237,7 +278,11 @@ function providerRowFromDb(row: {
 }): WorkspaceProviderRow {
   let settings: ProviderSettings = {}
   try {
-    settings = JSON.parse(row.settings_enc) as ProviderSettings
+    const plaintext = decryptSecret(row.settings_enc)
+    const parsed = JSON.parse(plaintext) as unknown
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      settings = parsed as ProviderSettings
+    }
   } catch {
     settings = {}
   }
@@ -283,20 +328,7 @@ export async function listWorkspaceProviders(
       created_at: number
       updated_at: number
     }>
-  const result: WorkspaceProviderRow[] = []
-  for (const row of rows) {
-    const provider = providerRowFromDb(row)
-    try {
-      provider.settings = (await decryptSecret(row.settings_enc)) as unknown as ProviderSettings
-      if (typeof provider.settings !== "object" || provider.settings === null || Array.isArray(provider.settings)) {
-        provider.settings = {}
-      }
-    } catch {
-      provider.settings = {}
-    }
-    result.push(provider)
-  }
-  return result
+  return rows.map(providerRowFromDb)
 }
 
 export function getWorkspaceProvider(

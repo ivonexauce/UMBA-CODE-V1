@@ -1,0 +1,34 @@
+#:schema ../plugin.schema.json
+id = "umba-account"
+name = "UMBA Account"
+version = "1.0.0"
+contract = "1.21"
+description = "Sign in to UMBA CODE with your BackAI account through the system browser and manage the desktop session"
+entry = "init.js"
+app = "app.js"
+capabilities = ["network", "secrets"]
+
+[[stores]]
+name = "gatewayUrl"
+scope = "global"
+
+[[settings_search]]
+id = "settings-umba-account"
+page = "umba-account"
+title = "UMBA Account"
+description = "Sign in, switch accounts, or sign out of this desktop"
+keywords = "account login logout backai authentication session credentials"
+
+[[settings_search]]
+id = "settings-umba-account-session"
+page = "umba-account"
+title = "UMBA Session"
+description = "Desktop session status and secure credential storage"
+keywords = "session token refresh revoke keychain credentials"
+
+[[settings_search]]
+id = "settings-umba-account-gateway"
+page = "umba-account"
+title = "UMBA Gateway URL"
+description = "Gateway used for browser sign-in"
+keywords = "gateway server url endpoint"

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "umba-code.fullname" . }}-config
+  labels:
+    {{- include "umba-code.labels" . | nindent 4 }}
+data:
+  UMBA_ENV: {{ .Values.config.environment | quote }}
+  UMBA_PUBLIC_URL: {{ .Values.config.publicUrl | quote }}
+  BACKAI_RUNTIME_URL: {{ .Values.config.backaiRuntimeUrl | quote }}
+  BACKAI_CUSTOMER_APP_URL: {{ .Values.config.backaiCustomerAppUrl | quote }}
+  UMBA_DESKTOP_CLIENT_ID: {{ .Values.config.desktopClientId | quote }}
+  UMBA_TRUST_PROXY: {{ .Values.config.trustProxy | quote }}
+  UMBA_DESKTOP_REDIRECT_URI: {{ .Values.config.desktopRedirectUri | quote }}
+  UMBA_MAX_PROMPT_CHARS: {{ .Values.config.maxPromptChars | quote }}
+  UMBA_ENGINE_UID_BASE: {{ .Values.config.engineUidBase | quote }}
+  UMBA_DEFAULT_MODEL: {{ .Values.config.defaultModel | quote }}
+  UMBA_EXTRA_MODELS: {{ .Values.config.extraModels | quote }}

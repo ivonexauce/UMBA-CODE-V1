@@ -1,0 +1,18 @@
+# Kubernetes live-probe cleanup
+# Date (UTC): 2026-12-18T06:50:48Z
+# Namespace and test secret from the live probe are removed. Cluster itself is left running.
+secret "umba-code-secrets" deleted from umba-code namespace
+namespace "umba-code" deleted
+
+## Remaining namespaces
+NAME                 STATUS   AGE
+default              Active   3d
+kube-node-lease      Active   3d
+kube-public          Active   3d
+kube-system          Active   3d
+local-path-storage   Active   3d
+
+## Local image tags (retained for provenance)
+umba-gateway:latest 5a711d44c55f 920MB
+umba-gateway:phase1-base d69501b49089 919MB
+umba-gateway:dev 3dfd11d771f5 376MB

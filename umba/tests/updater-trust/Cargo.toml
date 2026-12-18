@@ -1,0 +1,10 @@
+[package]
+name = "umba-updater-trust-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+rune-update = { git = "https://github.com/anomalyco/rune", rev = "6c45abd088ebae4649d0527bfba10c85974133b2", default-features = false, features = ["ed25519", "ed25519-sign"] }

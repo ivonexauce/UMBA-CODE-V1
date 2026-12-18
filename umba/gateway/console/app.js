@@ -730,9 +730,19 @@ async function deleteProvider(providerId) {
   }
 }
 
-function toggleProviderActive(provider) {
-  provider.is_active = !provider.is_active
-  updateProvider(provider.provider_id)
+async function toggleProviderActive(provider) {
+  const next = !provider.is_active
+  try {
+    await api(`/workspaces/${encodeURIComponent(state.workspaceId)}/providers/${encodeURIComponent(provider.provider_id)}`, {
+      method: "PATCH",
+      body: { is_active: next },
+    })
+    await loadProviders()
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    state.providerError = error.message
+    render()
+  }
 }
 
 function startEditingProvider(providerId) {

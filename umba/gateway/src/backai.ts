@@ -123,6 +123,54 @@ export interface RawResult {
   body: unknown
 }
 
+export interface BackaiProfile {
+  email?: string
+  name?: string
+}
+
+/** Read the signed-in user's display profile from the customer-app session. */
+export async function authProfile(cookie: string): Promise<BackaiProfile | null> {
+  try {
+    const response = await fetch(`${config.backaiCustomerAppUrl}/api/auth/get-session`, {
+      method: "GET",
+      headers: { cookie: sanitizeCookie(cookie), accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!response.ok) return null
+    const body = (await parseBody(response)) as
+      | { user?: { email?: string; name?: string } }
+      | null
+      | undefined
+    const user = body?.user
+    if (!user) return null
+    return {
+      email: typeof user.email === "string" ? user.email.slice(0, 254) : undefined,
+      name: typeof user.name === "string" ? user.name.slice(0, 200) : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Best-effort BackAI Better Auth sign-out using the stored browser session cookie. */
+export async function signOutBackai(cookie: string): Promise<void> {
+  try {
+    await fetch(`${config.backaiCustomerAppUrl}/api/auth/sign-out`, {
+      method: "POST",
+      headers: {
+        cookie: sanitizeCookie(cookie),
+        "content-type": "application/json",
+        origin: config.publicUrl,
+        accept: "application/json",
+      },
+      body: "{}",
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch {
+    // Local broker session is still revoked even when BackAI is unreachable.
+  }
+}
+
 /** Forward a /api/v1/me/keys request with the user's own session cookie. */
 export async function meKeys(
   cookie: string,

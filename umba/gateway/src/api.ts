@@ -586,17 +586,41 @@ route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/diff", async ({ i
 
 // ─── provider management (workspace-scoped) ──────────────────────────────────
 
+function isSecretSettingKey(key: string): boolean {
+  const lower = key.toLowerCase()
+  return lower.includes("key") || lower.includes("secret") || lower.includes("token") || lower.includes("password")
+}
+
+function maskSecretValue(value: string): string {
+  return value.length > 0 ? `***${value.slice(-4)}` : ""
+}
+
 function maskSettings(settings: Record<string, unknown>): Record<string, unknown> {
   const masked: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(settings)) {
-    const lower = key.toLowerCase()
-    if (lower.includes("key") || lower.includes("secret") || lower.includes("token") || lower.includes("password")) {
-      masked[key] = typeof value === "string" && value.length > 0 ? `***${value.slice(-4)}` : ""
+    if (isSecretSettingKey(key)) {
+      masked[key] = typeof value === "string" ? maskSecretValue(value) : ""
     } else {
       masked[key] = value
     }
   }
   return masked
+}
+
+/** Keep the stored secret when the client echoes back the masked placeholder. */
+function preserveMaskedSecrets(
+  incoming: Record<string, unknown>,
+  existing: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...incoming }
+  for (const [key, value] of Object.entries(incoming)) {
+    if (!isSecretSettingKey(key) || typeof value !== "string") continue
+    const previous = existing[key]
+    if (typeof previous === "string" && value.startsWith("***") && maskSecretValue(previous) === value) {
+      merged[key] = previous
+    }
+  }
+  return merged
 }
 
 function publicProvider(provider: WorkspaceProviderRow) {
@@ -673,7 +697,9 @@ route("PATCH", "workspaces/:ws/providers/:providerId", async ({ req, identity, p
     if (typeof body.settings !== "object" || body.settings === null || Array.isArray(body.settings)) {
       throw new HttpError(400, "VALIDATION_FAILED", "settings must be an object")
     }
-    patch.settings = validateProviderSettings(body.settings as Record<string, unknown>)
+    patch.settings = validateProviderSettings(
+      preserveMaskedSecrets(body.settings as Record<string, unknown>, existing.settings),
+    )
   }
   if (body.models !== undefined) patch.models = validateProviderModels(body.models)
   if (body.is_active !== undefined) {

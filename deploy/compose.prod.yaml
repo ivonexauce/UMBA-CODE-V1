@@ -1,0 +1,59 @@
+# UMBA CODE production overlay (optional hardening).
+#
+# Layer on top of deploy/compose.yaml for a single-host production deployment:
+#
+#   UMBA_DEPLOY_PROFILE=prod umba/scripts/deploy.sh up -d
+#   or: umba/scripts/deploy.sh -f deploy/compose.yaml -f deploy/compose.prod.yaml config
+#
+# UMBA_PUBLIC_URL is required so Better Auth cookies and the desktop auth
+# redirect URI are bound to the real HTTPS origin. Terminate TLS in an operator
+# provided reverse proxy; keep the gateway published only on loopback.
+services:
+  gateway:
+    environment:
+      UMBA_ENV: production
+      UMBA_PUBLIC_URL: ${UMBA_PUBLIC_URL:?Set UMBA_PUBLIC_URL to the public HTTPS origin before using the prod profile}
+      UMBA_PROVIDER_ENCRYPTION_KEY: ${UMBA_PROVIDER_ENCRYPTION_KEY:?Set UMBA_PROVIDER_ENCRYPTION_KEY to a base64-encoded 32-byte key before using the prod profile}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      # The gateway starts workspace engines as per-workspace unprivileged UIDs
+      # via setpriv/chown and reads workspace files; these are the minimum
+      # capabilities that path needs. No privilege escalation or network admin.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETGID
+      - SETUID
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  postgres:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  runtime:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  customer-app:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

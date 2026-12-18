@@ -1,0 +1,104 @@
+# Default values for umba-code.
+#
+# The gateway keeps its SQLite registry and workspace files on a single
+# ReadWriteOnce volume and runs exactly one replica. Provide secrets (such as
+# UMBA_PROVIDER_ENCRYPTION_KEY) through existingSecret, never in values.yaml.
+
+image:
+  repository: umba-gateway
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+
+config:
+  # Production mode requires HTTPS origins and an operator-provided
+  # UMBA_PROVIDER_ENCRYPTION_KEY (supplied through existingSecret).
+  environment: "production"
+  # Public HTTPS origin served by your ingress/reverse proxy. Replace before deploying.
+  publicUrl: "https://code.example.com"
+  # BackAI services reachable from this namespace (or HTTPS URLs).
+  backaiRuntimeUrl: "http://runtime:8080"
+  backaiCustomerAppUrl: "http://customer-app:3000"
+  desktopClientId: "umba-code-desktop"
+  # Only enable behind a reverse proxy that overwrites X-Forwarded-For.
+  trustProxy: "false"
+  desktopRedirectUri: ""
+  maxPromptChars: "100000"
+  engineUidBase: "20000"
+  defaultModel: ""
+  extraModels: ""
+
+# Name of an existing Secret containing sensitive gateway environment variables
+# (for example UMBA_PROVIDER_ENCRYPTION_KEY and UMBA_LLM_REMOTE_TOKEN). The
+# production gateway requires UMBA_PROVIDER_ENCRYPTION_KEY and fails startup
+# without it. When empty, the deployment references "<fullname>-secrets" as
+# optional so the pod can start and report the configuration error; create it
+# before deploying.
+existingSecret: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: code.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+persistence:
+  enabled: true
+  # Use an existing PVC instead of creating one.
+  existingClaim: ""
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 20Gi
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  # Root is needed only to drop workspace engines to unique unprivileged UIDs
+  # via setpriv/chown. Keep the capability drop and read-only root filesystem.
+  runAsNonRoot: false
+  allowPrivilegeEscalation: false
+  privileged: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETGID
+      - SETUID
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

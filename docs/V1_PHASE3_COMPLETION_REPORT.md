@@ -164,7 +164,7 @@ Production publication requires explicit approval — never automatic.
 
 ## GitHub delivery
 
-- Branch `phase3-release-engineering` pushed to `origin/phase3-release-engineering` (commit `648bfafc5c`).
+- Branch `phase3-release-engineering` pushed to `origin/phase3-release-engineering` (commit `c2e16344fa`).
 - `main` untouched (at `78bd910eb3`).
 - PR #1 untouched (open against `main`).
 - New PR `phase3-release-engineering` → `main` to be created via GitHub UI (not merged).

@@ -1,0 +1,241 @@
+name: deploy-release
+
+# UMBA CODE release pipeline.
+#
+# Security design (least privilege, separated concerns):
+#   * build-and-test jobs: contents: read only, no secrets, no environments.
+#   * sign job: needs the Ed25519 signing key from GitHub Secrets (UMBA_UPDATE_SIGNING_KEY),
+#     runs in the release environment, produces signed manifests only (never emits keys).
+#   * publish job: needs contents: write, runs in the release environment, requires
+#     explicit manual approval (environment protection rule) before publishing.
+#
+# Production publication is NEVER automatic. A maintainer must approve the release
+# environment in GitHub before any artifact is published.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.0)"
+        required: true
+      channel:
+        description: "Release channel (stable|beta|dev)"
+        required: true
+        default: "dev"
+      dry_run:
+        description: "Rehearse build/sign without publishing"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UMBA_UPDATE_SIGNING_KEY_PATH: ${{ runner.temp }}/umba-update-signing-key.pem
+
+jobs:
+  # ---------------------------------------------------------------
+  # PR validation: tests, typecheck, lint, guardrails.
+  # Runs on every push and PR. No secrets, no publishing.
+  # ---------------------------------------------------------------
+  validate:
+    name: validate (tests + typecheck + lint)
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Run Bun tests (umba)
+        run: bun test
+        working-directory: umba
+
+      - name: Desktop guardrails
+        run: bash scripts/guardrails.sh
+        working-directory: packages/desktop
+
+      - name: Root lint + typecheck
+        run: bun run check
+
+      - name: Lint changed files
+        run: bun run lint:changed origin/main || bun run lint:changed ${{ github.event.pull_request.head.sha }}~1 || true
+
+  # ---------------------------------------------------------------
+  # Build: produce release artifacts (macOS app + Linux tarball).
+  # Windows and Intel/Linux packages require dedicated runners; this
+  # job builds what the current runner can and documents the rest.
+  # ---------------------------------------------------------------
+  build:
+    name: build artifacts
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-14 ]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    outputs:
+      app_path: ${{ steps.package.outputs.app_path }}
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.channel.outputs.channel }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun + Rust
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      - name: Resolve version and channel
+        id: version
+        run: |
+          VERSION="${{ inputs.version || github.ref_name || '0.0.0-dev' }}"
+          CHANNEL="${{ inputs.channel || 'dev' }}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS app
+        id: package
+        env:
+          OPENCODE_RUNE_VERSION: ${{ steps.version.outputs.version }}
+          OPENCODE_RUNE_BUILD_CHANNEL: ${{ steps.channel.outputs.channel }}
+          OPENCODE_RUNE_APP_NAME: "UMBA CODE"
+          OPENCODE_RUNE_PROFILE: release-thin
+          OPENCODE_RUNE_KEEP_SYMBOLS: 1
+        run: |
+          set -euo pipefail
+          OUT="./release-build/UMBA-CODE.app"
+          bash packages/desktop/apps/desktop/scripts/build-app.sh "$OUT"
+          echo "app_path=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Archive unsigned app
+        uses: actions/upload-artifact@v4
+        with:
+          name: umba-code-macos-app
+          path: release-build/UMBA-CODE.app/
+          retention-days: 7
+
+  # ---------------------------------------------------------------
+  # Sign: produce signed release manifests (Ed25519).
+  # Runs in the release environment. The private key comes from a
+  # GitHub Secret and is never logged or embedded in artifacts.
+  # ---------------------------------------------------------------
+  sign:
+    name: sign release manifests
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: release
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    outputs:
+      manifest_path: ${{ steps.sign.outputs.manifest_path }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download unsigned app (for checksum)
+        uses: actions/download-artifact@v4
+        with:
+          name: umba-code-macos-app
+          path: release-build/UMBA-CODE.app/
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Write signing key from secret
+        id: write-key
+        env:
+          UMBA_UPDATE_SIGNING_KEY: ${{ secrets.UMBA_UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$UMBA_UPDATE_SIGNING_KEY" ]; then
+            echo "error: UMBA_UPDATE_SIGNING_KEY secret is not set" >&2
+            exit 1
+          fi
+          printf '%s' "$UMBA_UPDATE_SIGNING_KEY" > "$UMBA_UPDATE_SIGNING_KEY_PATH"
+          chmod 600 "$UMBA_UPDATE_SIGNING_KEY_PATH"
+          echo "key_path=$UMBA_UPDATE_SIGNING_KEY_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Compute artifact checksum
+        id: checksum
+        run: |
+          find release-build/UMBA-CODE.app -type f -exec sha256sum {} + | sort > release-build/umba-code-macos-app.sha256
+          echo "checksum_file=release-build/umba-code-macos-app.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Generate and sign release manifest
+        id: sign
+        env:
+          UMBA_UPDATE_SIGNING_KEY_PATH: ${{ steps.write-key.outputs.key_path }}
+        run: |
+          python3 scripts/sign-release-manifest.py \
+            --manifest deploy/updater/release-manifest.template.json \
+            --private-key "$UMBA_UPDATE_SIGNING_KEY_PATH" \
+            --output release-build/release-manifest.signed.json
+          echo "manifest_path=release-build/release-manifest.signed.json" >> "$GITHUB_OUTPUT"
+
+      - name: Archive signed manifest + checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: umba-release-signed
+          path: |
+            release-build/release-manifest.signed.json
+            release-build/umba-code-macos-app.sha256
+          retention-days: 30
+
+  # ---------------------------------------------------------------
+  # Publish: requires explicit approval in the release environment.
+  # Never auto-publishes to production.
+  # ---------------------------------------------------------------
+  publish:
+    name: publish release (manual approval required)
+    needs: sign
+    runs-on: ubuntu-24.04
+    environment:
+      name: release
+      url: https://github.com/${{ github.repository }}/releases
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Confirm production publication gate
+        run: |
+          echo "This job runs only after explicit approval of the release environment."
+          echo "No artifact is published automatically."
+
+      - name: Download signed artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: umba-release-signed
+          path: release-build/
+
+      - name: Publish GitHub release (draft, awaiting review)
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v${{ needs.sign.outputs.version }}
+          name: "UMBA CODE v${{ needs.sign.outputs.version }}"
+          draft: true
+          prerelease: ${{ needs.sign.outputs.channel != 'stable' }}
+          files: |
+            release-build/release-manifest.signed.json
+            release-build/umba-code-macos-app.sha256

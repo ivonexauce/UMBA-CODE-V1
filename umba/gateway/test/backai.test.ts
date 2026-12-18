@@ -7,6 +7,7 @@ function model(id: string, overrides: Partial<NormalizedModel> = {}): Normalized
     id,
     display_name: id,
     provider: "test",
+    providerID: "test",
     supports_tools: true,
     supports_streaming: true,
     prompt_usd_per_1m: 0,

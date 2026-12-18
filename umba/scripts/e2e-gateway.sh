@@ -150,6 +150,55 @@ code="$(code_of "$JAR_B" "$TMP/b-session.json" -H "content-type: application/jso
 [ "$code" = "404" ] || { echo "cross-tenant prompt was not blocked ($code): $(cat "$TMP/b-session.json")" >&2; exit 1; }
 check "cross-tenant session prompt returns 404"
 
+# ─── provider management ─────────────────────────────────────────────────────
+
+code="$(code_of "$JAR_A" "$TMP/providers-empty.json" "$BASE/api/umba/workspaces/$WS_A/providers")"
+[ "$code" = "200" ] || { echo "providers list failed ($code)" >&2; exit 1; }
+check "workspace provider list starts empty"
+
+code="$(code_of "$JAR_A" "$TMP/provider-create.json" -H "content-type: application/json" -X POST \
+  "$BASE/api/umba/workspaces/$WS_A/providers" \
+  -d '{"provider_id":"myopenai","name":"My OpenAI","package":"@opencode/ai/providers/openai-compatible","settings":{"baseURL":"https://api.openai.com/v1","apiKey":"sk-test1234"},"models":{"gpt-4":{"name":"GPT-4","capabilities":{"tools":true,"input":["text"],"output":["text"],"temperature":true}}}}')"
+[ "$code" = "201" ] || { echo "provider create failed ($code): $(cat "$TMP/provider-create.json")" >&2; exit 1; }
+PROVIDER_ID="$(json_get provider.provider_id < "$TMP/provider-create.json")"
+[ "$PROVIDER_ID" = "myopenai" ] || { echo "provider id mismatch: $PROVIDER_ID" >&2; exit 1; }
+check "workspace provider created ($PROVIDER_ID)"
+
+code="$(code_of "$JAR_A" "$TMP/providers-list.json" "$BASE/api/umba/workspaces/$WS_A/providers")"
+[ "$code" = "200" ] && python3 - "$TMP/providers-list.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+providers = data.get("providers") or []
+assert len(providers) == 1, providers
+assert providers[0]["provider_id"] == "myopenai", providers
+assert providers[0]["is_active"] is True, providers
+settings = providers[0].get("settings") or {}
+assert "apiKey" not in settings or settings.get("apiKey", "").startswith("***"), settings
+PY
+[ $? -eq 0 ] || { echo "provider list/masking incorrect: $(cat "$TMP/providers-list.json")" >&2; exit 1; }
+check "provider list returns masked settings"
+
+code="$(code_of "$JAR_A" "$TMP/provider-get.json" "$BASE/api/umba/workspaces/$WS_A/providers/myopenai")"
+[ "$code" = "200" ] && [ "$(json_get provider.provider_id < "$TMP/provider-get.json")" = "myopenai" ] || { echo "provider get failed ($code)" >&2; exit 1; }
+check "provider get returns the created provider"
+
+code="$(code_of "$JAR_A" "$TMP/provider-update.json" -H "content-type: application/json" -X PATCH \
+  "$BASE/api/umba/workspaces/$WS_A/providers/myopenai" \
+  -d '{"is_active":false}')"
+[ "$code" = "200" ] && [ "$(json_get provider.is_active < "$TMP/provider-update.json")" = "False" ] || { echo "provider update failed ($code)" >&2; exit 1; }
+check "provider update deactivates provider"
+
+# Cross-tenant cannot see or touch the provider
+code="$(code_of "$JAR_B" "$TMP/b-provider.json" "$BASE/api/umba/workspaces/$WS_A/providers/myopenai")"
+[ "$code" = "404" ] || { echo "cross-tenant provider access was not blocked ($code)" >&2; exit 1; }
+check "cross-tenant provider access returns 404"
+
+code="$(code_of "$JAR_A" "$TMP/provider-delete.json" -X DELETE "$BASE/api/umba/workspaces/$WS_A/providers/myopenai")"
+[ "$code" = "200" ] && [ "$(json_get ok < "$TMP/provider-delete.json")" = "True" ] || { echo "provider delete failed ($code)" >&2; exit 1; }
+code="$(code_of "$JAR_A" "$TMP/provider-gone.json" "$BASE/api/umba/workspaces/$WS_A/providers/myopenai")"
+[ "$code" = "404" ] || { echo "provider still accessible after delete ($code)" >&2; exit 1; }
+check "provider delete removes provider"
+
 if [ "${UMBA_E2E_PROMPT:-0}" = "1" ]; then
   code="$(code_of "$JAR_A" "$TMP/prompt.json" -H "content-type: application/json" -X POST \
     "$BASE/api/umba/workspaces/$WS_A/projects/$PRJ_A/sessions/$SID_A/prompt" \

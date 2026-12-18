@@ -54,6 +54,7 @@ export const config = {
   defaultModel: process.env.UMBA_DEFAULT_MODEL?.trim() || undefined,
   extraModels: parseExtraModels(process.env.UMBA_EXTRA_MODELS),
   engineReadyTimeoutMs: Number(env("UMBA_ENGINE_READY_TIMEOUT_MS", "60000")),
+  disableModelsFetch: env("UMBA_DISABLE_MODELS_FETCH", "true") === "true",
   maxPromptChars: Number(env("UMBA_MAX_PROMPT_CHARS", "100000")),
   logLevel: env("UMBA_LOG_LEVEL", "info"),
 }

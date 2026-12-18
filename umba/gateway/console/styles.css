@@ -1294,6 +1294,142 @@ pre.code {
   word-break: break-all;
 }
 
+/* ─── providers ─────────────────────────────────────────────────────────── */
+
+.providers-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.provider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-inset);
+}
+
+.provider-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.provider-name {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.provider-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.provider-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.provider-settings {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.provider-settings .label {
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.provider-settings pre.code {
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.provider-form {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-inset);
+}
+
+.provider-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.provider-form-body .field {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.provider-form-body .muted {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 2px 0 6px 0;
+}
+
+.provider-form-body textarea {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+/* ─── file editor ──────────────────────────────────────────────────────── */
+
+.preview-body textarea {
+  width: 100%;
+  height: 420px;
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  color: var(--text);
+  outline: none;
+  resize: vertical;
+}
+
+/* ─── capabilities ─────────────────────────────────────────────────────── */
+
+.capabilities-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.agent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.command-list,
+.skill-list,
+.mcp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ─── agent / model selects ───────────────────────────────────────────── */
+
+.agent-select {
+  margin-left: 10px;
+  font-size: 12px;
+}
+
 /* ─── responsive ──────────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {

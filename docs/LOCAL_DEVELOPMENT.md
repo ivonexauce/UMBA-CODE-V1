@@ -102,8 +102,13 @@ The V1 integration tests ran the gateway directly with Bun against a local BackA
    BACKAI_RUNTIME_URL=http://localhost:8080 \
    BACKAI_CUSTOMER_APP_URL=http://localhost:34000 \
    UMBA_BIN=/path/to/umba \
+   UMBA_DISABLE_MODELS_FETCH=true \
+   UMBA_PROVIDER_ENCRYPTION_KEY=<base64-encoded 32 bytes, optional but recommended> \
    bun run src/server.ts
    ```
+
+   `UMBA_PROVIDER_ENCRYPTION_KEY` encrypts provider API keys at rest in SQLite. Without it, keys are derived per random salt (functional but weaker; set it for production).
+
 
 4. Open `http://localhost:8088` (use `localhost`, not `127.0.0.1`, so the local BackAI Better Auth trusted origins and cookies match).
 
@@ -126,15 +131,15 @@ cd umba/gateway
 bun test
 ```
 
-Covers request validation helpers (`safeRelativePath`, `requireString`, `optionalString`, `readJson`, `slugify`, UUID/session ID checks, path/query encoding), BackAI cookie sanitization and model selection, and console static-asset security invariants (no `innerHTML`/inline handlers, CSP-compatible self-hosted assets, manifest/logo presence).
+Covers request validation helpers (`safeRelativePath`, `requireString`, `optionalString`, `readJson`, `slugify`, UUID/session ID checks, path/query encoding), BackAI cookie sanitization and model selection, console static-asset security invariants (no `innerHTML`/inline handlers, CSP-compatible self-hosted assets, manifest/logo presence), and provider management (`validateProviderId`, `validateProviderPackage`, `validateProviderSettings`, `validateProviderModels`, `resolveModelRef`).
 
 ## End-to-end gateway test
 
 With the gateway and BackAI running (locally or via Docker):
 
 ```bash
-./umba/scripts/e2e-gateway.sh                 # 16 API checks
-UMBA_E2E_PROMPT=1 ./umba/scripts/e2e-gateway.sh   # + 2 agent tool-call checks = 18
+./umba/scripts/e2e-gateway.sh                 # provider + isolation API checks
+UMBA_E2E_PROMPT=1 ./umba/scripts/e2e-gateway.sh   # + 2 agent tool-call checks = 25 total
 ```
 
 Environment: `UMBA_BASE_URL` (default `http://localhost:8088`). The script creates two fresh tenants per run (`e2e-<timestamp>-a@umba.test`, `-b@umba.test`, password `password1234` in the test backend's database) and verifies:
@@ -155,8 +160,15 @@ Environment: `UMBA_BASE_URL` (default `http://localhost:8088`). The script creat
 14. tenant API keys listed from BackAI;
 15. cross-tenant workspace access returns `404 WORKSPACE_NOT_FOUND`;
 16. cross-tenant session prompt returns `404`;
-17. (prompt mode) agent prompt streams a tool-using assistant response;
-18. (prompt mode) the deterministic mock tool call created `hello.txt`.
+17. workspace provider list starts empty;
+18. workspace provider created (provider ID, package, settings, models);
+19. provider list returns masked settings (API key masked as `***<last4>`);
+20. provider get returns the created provider;
+21. provider update deactivates/activates a provider;
+22. cross-tenant provider access returns `404`;
+23. provider delete removes the provider;
+24. (prompt mode) agent prompt streams a tool-using assistant response;
+25. (prompt mode) the deterministic mock tool call created `hello.txt`.
 
 ## Browser smoke test
 

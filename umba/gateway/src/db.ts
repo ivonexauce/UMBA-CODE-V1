@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite"
 import { chmodSync, existsSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { config } from "./config"
+import { decryptSecret, encryptSecret } from "./crypto"
 
 export interface WorkspaceRow {
   id: string
@@ -20,6 +21,39 @@ export interface ProjectRow {
   name: string
   slug: string
   created_at: number
+}
+
+export interface ProviderSettings {
+  baseURL?: string
+  apiKey?: string
+  [key: string]: unknown
+}
+
+export interface ProviderModel {
+  name: string
+  capabilities?: {
+    tools?: boolean
+    input?: string[]
+    output?: string[]
+    temperature?: boolean
+    reasoning?: { supported?: boolean }
+  }
+  limit?: { context?: number; output?: number }
+  cost?: Array<{ input: number; output: number }>
+}
+
+export interface WorkspaceProviderRow {
+  id: string
+  workspace_id: string
+  tenant_id: string
+  provider_id: string
+  package: string
+  name: string
+  settings: ProviderSettings
+  models: Record<string, ProviderModel>
+  is_active: boolean
+  created_at: number
+  updated_at: number
 }
 
 mkdirSync(config.dataDir, { recursive: true, mode: 0o700 })
@@ -47,6 +81,20 @@ db.exec(`
     slug TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     UNIQUE(workspace_id, slug)
+  );
+  CREATE TABLE IF NOT EXISTS workspace_providers (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    tenant_id TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+    package TEXT NOT NULL,
+    name TEXT NOT NULL,
+    settings_enc TEXT NOT NULL,
+    models TEXT NOT NULL DEFAULT '{}',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(workspace_id, provider_id)
   );
 `)
 for (const suffix of ["-wal", "-shm"]) {
@@ -114,3 +162,252 @@ export function insertProject(row: ProjectRow) {
     row.created_at,
   )
 }
+
+// ─── workspace providers ──────────────────────────────────────────────────────
+
+const RESERVED_PROVIDER_IDS = new Set(["backai", "ollama", "opencode"])
+
+export function isReservedProviderId(providerId: string): boolean {
+  return RESERVED_PROVIDER_IDS.has(providerId)
+}
+
+export function validateProviderId(providerId: string): string {
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(providerId)) {
+    throw new Error("Provider ID must be a lowercase slug (letters, numbers, hyphens), starting with a letter or number")
+  }
+  if (isReservedProviderId(providerId)) {
+    throw new Error(`The provider ID "${providerId}" is reserved`)
+  }
+  return providerId
+}
+
+export function validateProviderPackage(pkg: string): string {
+  if (!/^@opencode\/ai\/providers\/[a-z0-9-]+$/.test(pkg)) {
+    throw new Error('Provider package must be "@opencode/ai/providers/<name>"')
+  }
+  return pkg
+}
+
+export function validateProviderSettings(settings: ProviderSettings): ProviderSettings {
+  const cleaned: ProviderSettings = {}
+  for (const [key, value] of Object.entries(settings)) {
+    if (value === undefined || value === null) continue
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      cleaned[key] = value
+    } else if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+      cleaned[key] = value
+    } else if (typeof value === "object") {
+      cleaned[key] = value
+    }
+  }
+  return cleaned
+}
+
+export function validateProviderModels(models: unknown): Record<string, ProviderModel> {
+  const result: Record<string, ProviderModel> = {}
+  if (!models || typeof models !== "object" || Array.isArray(models)) return result
+  let count = 0
+  for (const [modelId, model] of Object.entries(models)) {
+    if (!/^[a-zA-Z0-9/._:-]+$/.test(modelId)) continue
+    if (typeof model !== "object" || model === null || Array.isArray(model)) continue
+    count += 1
+    if (count > 500) break
+    result[modelId] = {
+      name: typeof model.name === "string" ? model.name : modelId,
+      capabilities: model.capabilities,
+      limit: model.limit,
+      cost: model.cost,
+    }
+  }
+  return result
+}
+
+function providerRowFromDb(row: {
+  id: string
+  workspace_id: string
+  tenant_id: string
+  provider_id: string
+  package: string
+  name: string
+  settings_enc: string
+  models: string
+  is_active: number
+  created_at: number
+  updated_at: number
+}): WorkspaceProviderRow {
+  let settings: ProviderSettings = {}
+  try {
+    settings = JSON.parse(row.settings_enc) as ProviderSettings
+  } catch {
+    settings = {}
+  }
+  let models: Record<string, ProviderModel> = {}
+  try {
+    models = JSON.parse(row.models) as Record<string, ProviderModel>
+  } catch {
+    models = {}
+  }
+  return {
+    id: row.id,
+    workspace_id: row.workspace_id,
+    tenant_id: row.tenant_id,
+    provider_id: row.provider_id,
+    package: row.package,
+    name: row.name,
+    settings,
+    models,
+    is_active: row.is_active === 1,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }
+}
+
+export async function listWorkspaceProviders(
+  tenantId: string,
+  workspaceId: string,
+): Promise<WorkspaceProviderRow[]> {
+  const rows = db
+    .query(
+      "SELECT * FROM workspace_providers WHERE tenant_id = ? AND workspace_id = ? ORDER BY provider_id ASC",
+    )
+    .all(tenantId, workspaceId) as Array<{
+      id: string
+      workspace_id: string
+      tenant_id: string
+      provider_id: string
+      package: string
+      name: string
+      settings_enc: string
+      models: string
+      is_active: number
+      created_at: number
+      updated_at: number
+    }>
+  const result: WorkspaceProviderRow[] = []
+  for (const row of rows) {
+    const provider = providerRowFromDb(row)
+    try {
+      provider.settings = (await decryptSecret(row.settings_enc)) as unknown as ProviderSettings
+      if (typeof provider.settings !== "object" || provider.settings === null || Array.isArray(provider.settings)) {
+        provider.settings = {}
+      }
+    } catch {
+      provider.settings = {}
+    }
+    result.push(provider)
+  }
+  return result
+}
+
+export function getWorkspaceProvider(
+  tenantId: string,
+  workspaceId: string,
+  providerId: string,
+): WorkspaceProviderRow | null {
+  const row = db
+    .query<{
+      id: string
+      workspace_id: string
+      tenant_id: string
+      provider_id: string
+      package: string
+      name: string
+      settings_enc: string
+      models: string
+      is_active: number
+      created_at: number
+      updated_at: number
+    }, [string, string, string]>(
+      "SELECT * FROM workspace_providers WHERE tenant_id = ? AND workspace_id = ? AND provider_id = ?",
+    )
+    .get(tenantId, workspaceId, providerId)
+  if (!row) return null
+  return providerRowFromDb(row)
+}
+
+export function insertWorkspaceProvider(row: Omit<WorkspaceProviderRow, "id" | "created_at" | "updated_at"> & {
+  id: string
+  settings: ProviderSettings
+  models: Record<string, ProviderModel>
+}): WorkspaceProviderRow {
+  const id = row.id
+  const now = Date.now()
+  const settings_enc = encryptSecret(JSON.stringify(row.settings))
+  const models = JSON.stringify(row.models)
+  db.query(
+    "INSERT INTO workspace_providers (id, workspace_id, tenant_id, provider_id, package, name, settings_enc, models, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(
+    id,
+    row.workspace_id,
+    row.tenant_id,
+    row.provider_id,
+    row.package,
+    row.name,
+    settings_enc,
+    models,
+    row.is_active ? 1 : 0,
+    now,
+    now,
+  )
+  return { ...row, id, settings: row.settings, models: row.models, is_active: row.is_active ?? true, created_at: now, updated_at: now }
+}
+
+export function updateWorkspaceProvider(
+  tenantId: string,
+  workspaceId: string,
+  providerId: string,
+  patch: {
+    name?: string
+    settings?: ProviderSettings
+    models?: Record<string, ProviderModel>
+    is_active?: boolean
+  },
+): WorkspaceProviderRow | null {
+  const existing = getWorkspaceProvider(tenantId, workspaceId, providerId)
+  if (!existing) return null
+  const now = Date.now()
+  const settings = patch.settings ?? existing.settings
+  const models = patch.models ?? existing.models
+  const settings_enc = encryptSecret(JSON.stringify(settings))
+  db.query(
+    "UPDATE workspace_providers SET name = ?, settings_enc = ?, models = ?, is_active = ?, updated_at = ? WHERE tenant_id = ? AND workspace_id = ? AND provider_id = ?",
+  ).run(
+    patch.name ?? existing.name,
+    settings_enc,
+    JSON.stringify(models),
+    patch.is_active ?? existing.is_active ? 1 : 0,
+    now,
+    tenantId,
+    workspaceId,
+    providerId,
+  )
+  return {
+    ...existing,
+    name: patch.name ?? existing.name,
+    settings,
+    models,
+    is_active: patch.is_active ?? existing.is_active,
+    updated_at: now,
+  }
+}
+
+export function deleteWorkspaceProvider(tenantId: string, workspaceId: string, providerId: string): boolean {
+  const result = db
+    .query("DELETE FROM workspace_providers WHERE tenant_id = ? AND workspace_id = ? AND provider_id = ?")
+    .run(tenantId, workspaceId, providerId)
+  return (result.changes ?? 0) > 0
+}
+
+export function setWorkspaceProviderActive(
+  tenantId: string,
+  workspaceId: string,
+  providerId: string,
+  isActive: boolean,
+): boolean {
+  const result = db
+    .query("UPDATE workspace_providers SET is_active = ?, updated_at = ? WHERE tenant_id = ? AND workspace_id = ? AND provider_id = ?")
+    .run(isActive ? 1 : 0, Date.now(), tenantId, workspaceId, providerId)
+  return (result.changes ?? 0) > 0
+}
+
+

@@ -44,6 +44,28 @@ const state = {
   authBusy: false,
   banner: "",
   modelError: "",
+  // Provider management
+  providers: [],
+  providersLoading: false,
+  providerError: "",
+  providerForm: {
+    provider_id: "",
+    name: "",
+    package: "",
+    settings: {},
+    models: {},
+  },
+  editingProviderId: null,
+  // OpenCode capability surfaces
+  agents: [],
+  commands: [],
+  skills: [],
+  mcpServers: {},
+  engineConfig: {},
+  capabilitiesLoading: false,
+  // File editing
+  editingFile: null,
+  editContent: "",
 }
 
 // ─── tiny DOM + API helpers ──────────────────────────────────────────────────
@@ -251,6 +273,7 @@ async function afterSignIn() {
   if (state.workspaceId) {
     storageSet("umba.workspace", state.workspaceId)
     await loadProjects()
+    await loadProviders()
   }
 }
 
@@ -448,6 +471,7 @@ async function selectWorkspace(workspaceId) {
   render()
   try {
     await loadProjects()
+    await loadProviders()
   } catch (error) {
     if (error.status === 401) return handleUnauthorized()
     setBanner(error.message)
@@ -499,6 +523,7 @@ async function selectProject(projectId) {
   render()
   if (!projectId) return
   await loadSessions()
+  await loadCapabilities()
   const savedSession = storageGet("umba.session")
   if (savedSession && state.sessions.some((s) => s.id === savedSession)) {
     await selectSession(savedSession)
@@ -617,6 +642,207 @@ async function changeModel() {
     if (error.status === 401) return handleUnauthorized()
     state.modelError = error.message
     render()
+  }
+}
+
+// ─── provider management ─────────────────────────────────────────────────────
+
+async function loadProviders() {
+  if (!state.workspaceId) return
+  state.providersLoading = true
+  state.providerError = ""
+  render()
+  try {
+    const data = await api(`/workspaces/${encodeURIComponent(state.workspaceId)}/providers`)
+    state.providers = Array.isArray(data.providers) ? data.providers : []
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    state.providerError = error.message
+  } finally {
+    state.providersLoading = false
+    render()
+  }
+}
+
+async function createProvider() {
+  const f = state.providerForm
+  if (!f.provider_id || !f.package || !f.name) {
+    state.providerError = "Provider ID, name, and package are required."
+    render()
+    return
+  }
+  try {
+    const data = await api(`/workspaces/${encodeURIComponent(state.workspaceId)}/providers`, {
+      method: "POST",
+      body: {
+        provider_id: f.provider_id,
+        name: f.name,
+        package: f.package,
+        settings: f.settings,
+        models: f.models,
+      },
+    })
+    state.providerForm = { provider_id: "", name: "", package: "", settings: {}, models: {} }
+    state.editingProviderId = null
+    state.providerError = ""
+    await loadProviders()
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    state.providerError = error.message
+    render()
+  }
+}
+
+async function updateProvider(providerId) {
+  const provider = state.providers.find((p) => p.provider_id === providerId)
+  if (!provider) return
+  try {
+    await api(`/workspaces/${encodeURIComponent(state.workspaceId)}/providers/${encodeURIComponent(providerId)}`, {
+      method: "PATCH",
+      body: {
+        name: provider.name,
+        settings: provider.settings,
+        models: provider.models,
+        is_active: provider.is_active,
+      },
+    })
+    state.editingProviderId = null
+    await loadProviders()
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    state.providerError = error.message
+    render()
+  }
+}
+
+async function deleteProvider(providerId) {
+  if (!window.confirm("Delete this provider? Sessions using its models will be affected.")) return
+  try {
+    await api(`/workspaces/${encodeURIComponent(state.workspaceId)}/providers/${encodeURIComponent(providerId)}`, {
+      method: "DELETE",
+    })
+    state.editingProviderId = null
+    await loadProviders()
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    state.providerError = error.message
+    render()
+  }
+}
+
+function toggleProviderActive(provider) {
+  provider.is_active = !provider.is_active
+  updateProvider(provider.provider_id)
+}
+
+function startEditingProvider(providerId) {
+  const provider = state.providers.find((p) => p.provider_id === providerId)
+  if (!provider) return
+  state.providerForm = {
+    provider_id: provider.provider_id,
+    name: provider.name,
+    package: provider.package,
+    settings: provider.settings,
+    models: provider.models,
+  }
+  state.editingProviderId = providerId
+  render()
+}
+
+function cancelEditingProvider() {
+  state.providerForm = { provider_id: "", name: "", package: "", settings: {}, models: {} }
+  state.editingProviderId = null
+  render()
+}
+
+// ─── OpenCode capability surfaces ────────────────────────────────────────────
+
+async function loadCapabilities() {
+  if (!state.workspaceId || !state.projectId) return
+  state.capabilitiesLoading = true
+  render()
+  try {
+    const base = wsBase()
+    const [agentsData, commandsData, skillsData, mcpData, configData] = await Promise.allSettled([
+      api(`${base}/agents`),
+      api(`${base}/commands`),
+      api(`${base}/skills`),
+      api(`${base}/mcp`),
+      api(`${base}/config`),
+    ])
+    state.agents = agentsData.status === "fulfilled" ? (agentsData.value.data || []) : []
+    state.commands = commandsData.status === "fulfilled" ? (commandsData.value.data || []) : []
+    state.skills = skillsData.status === "fulfilled" ? (skillsData.value.data || []) : []
+    state.mcpServers =
+      mcpData.status === "fulfilled" && mcpData.value && mcpData.value.data
+        ? Object.fromEntries(
+            Object.entries(mcpData.value.data.servers || {}).map(([name, server]) => [name, server]),
+          )
+        : {}
+    state.engineConfig = configData.status === "fulfilled" ? configData.value : {}
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    setBanner(error.message)
+  } finally {
+    state.capabilitiesLoading = false
+    render()
+  }
+}
+
+async function switchAgent(agentId) {
+  const session = activeSession()
+  if (!session) return
+  try {
+    await api(`${wsBase()}/sessions/${encodeURIComponent(session.id)}/agent`, {
+      method: "POST",
+      body: { agent: agentId },
+    })
+    await loadSessions(true)
+    render()
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    setBanner(error.message)
+  }
+}
+
+async function writeFileContent(path, content) {
+  if (!state.workspaceId || !state.projectId) return
+  try {
+    await api(`${wsBase()}/files/write?path=${encodeURIComponent(path)}`, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: content,
+    })
+    state.filePreview = { path, text: content, loading: false }
+    state.editingFile = null
+    state.editContent = ""
+    render()
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    state.filePreview = { path, text: error.message, loading: false, error: true }
+    render()
+  }
+}
+
+function startEditingFile(path, currentContent) {
+  state.editingFile = path
+  state.editContent = currentContent
+  render()
+}
+
+function cancelEditFile() {
+  state.editingFile = null
+  state.editContent = ""
+  render()
+}
+
+async function saveFile() {
+  if (!state.editingFile) return
+  try {
+    await writeFileContent(state.editingFile, state.editContent)
+  } catch (error) {
+    if (error.status === 401) return handleUnauthorized()
+    setBanner(error.message)
   }
 }
 
@@ -753,6 +979,8 @@ function setTab(tab) {
   render()
   if (tab === "files") refreshFiles()
   if (tab === "git") refreshGit()
+  if (tab === "providers") loadProviders()
+  if (tab === "capabilities") loadCapabilities()
 }
 
 // ─── panels (keys, account) ──────────────────────────────────────────────────
@@ -1436,6 +1664,25 @@ function renderSessionsTab() {
           },
           modelOptions,
         ),
+        state.agents.length > 0
+          ? h(
+              "select",
+              {
+                class: "select agent-select",
+                "aria-label": "Agent",
+                title: "Agent",
+                onchange: (e) => switchAgent(e.target.value),
+              },
+              state.agents.map((agent) => {
+                const current = activeSession()
+                return h("option", {
+                  value: agent.id,
+                  selected: current && current.agent === agent.id,
+                  text: agent.name || agent.id,
+                })
+              }),
+            )
+          : null,
         h("button", {
           class: "btn btn-sm btn-danger",
           type: "button",
@@ -1604,13 +1851,47 @@ function renderFilesTab() {
         "div",
         { class: "preview-head" },
         h("span", { text: state.filePreview ? state.filePreview.path : "Select a file to preview" }),
+        h("div", { class: "spacer" }),
+        state.filePreview && state.editingFile === null
+          ? h("button", {
+              class: "btn btn-sm btn-ghost",
+              type: "button",
+              text: "Edit",
+              onclick: () => startEditingFile(state.filePreview.path, state.filePreview.text),
+            })
+          : null,
+        state.editingFile !== null
+          ? h("button", {
+              class: "btn btn-sm btn-ghost",
+              type: "button",
+              text: "Cancel",
+              onclick: cancelEditFile,
+            })
+          : null,
+        state.editingFile !== null
+          ? h("button", {
+              class: "btn btn-sm btn-primary",
+              type: "button",
+              text: "Save",
+              disabled: state.editContent === state.filePreview?.text,
+              onclick: saveFile,
+            })
+          : null,
       ),
       h(
         "div",
         { class: "preview-body" },
-        state.filePreview
-          ? h("pre", { text: state.filePreview.text })
-          : h("div", { class: "empty-state" }, h("div", { text: "Files inside this project are listed on the left. Click a file to read it." })),
+        state.editingFile !== null
+          ? h("textarea", {
+              class: "textarea",
+              value: state.editContent,
+              oninput: (e) => {
+                state.editContent = e.target.value
+              },
+            })
+          : state.filePreview
+            ? h("pre", { text: state.filePreview.text })
+            : h("div", { class: "empty-state" }, h("div", { text: "Files inside this project are listed on the left. Click a file to read it." })),
       ),
     ),
   )
@@ -1661,6 +1942,274 @@ function renderGitTab() {
         h("div", { class: "block-body" }, h("pre", { class: "code", text: entry.patch || "" })),
       ),
     ),
+  )
+}
+
+// ─── rendering: providers ────────────────────────────────────────────────────
+
+function renderProvidersTab() {
+  const providers = state.providers
+  return h(
+    "div",
+    { class: "providers-scroll" },
+    h(
+      "div",
+      { class: "view-head" },
+      h("div", {}, h("h2", { text: "Providers" }), h("p", { text: "Connect LLM providers to this workspace." })),
+      h("div", { class: "spacer" }),
+      h("button", { class: "btn btn-sm", type: "button", text: "Refresh", onclick: loadProviders }),
+    ),
+    state.providerError ? h("div", { class: "error-box", text: state.providerError }) : null,
+    providers.length === 0 && !state.providersLoading
+      ? h(
+          "div",
+          { class: "card" },
+          h("p", { text: "No providers configured yet. BackAI models are always available. Add a provider to use OpenAI-compatible, Anthropic, Google, or other model catalogs." }),
+          h(
+            "button",
+            {
+              class: "btn btn-primary btn-sm",
+              type: "button",
+              text: "Add provider",
+              onclick: () => {
+                state.providerForm = { provider_id: "", name: "", package: "", settings: {}, models: {} }
+                state.editingProviderId = "__new__"
+                render()
+              },
+            },
+          ),
+        )
+      : null,
+    state.providersLoading ? h("div", { class: "muted", text: "Loading providers…" }) : null,
+    providers.map((provider) => renderProviderRow(provider)),
+    state.editingProviderId !== null ? renderProviderForm() : null,
+  )
+}
+
+function renderProviderRow(provider) {
+  const editing = state.editingProviderId === provider.provider_id
+  const modelsCount = provider.models && typeof provider.models === "object" ? Object.keys(provider.models).length : 0
+  const settings = provider.settings || {}
+  return h(
+    "div",
+    { class: "provider-row" },
+    h(
+      "div",
+      { class: "provider-main" },
+      h("div", { class: "provider-name", text: provider.name || provider.provider_id }),
+      h("div", { class: "provider-meta", text: `${provider.provider_id} · ${provider.package} · ${modelsCount} model${modelsCount === 1 ? "" : "s"}` }),
+      h(
+        "div",
+        { class: "provider-actions" },
+        h("button", {
+          class: `btn btn-sm btn-ghost ${editing ? "btn-primary" : ""}`,
+          type: "button",
+          text: editing ? "Cancel" : "Edit",
+          onclick: () => (editing ? cancelEditingProvider() : startEditingProvider(provider.provider_id)),
+        }),
+        h("button", {
+          class: `btn btn-sm btn-ghost`,
+          type: "button",
+          text: provider.is_active ? "Disable" : "Enable",
+          onclick: () => toggleProviderActive(provider),
+        }),
+        h("button", {
+          class: "btn btn-sm btn-danger",
+          type: "button",
+          text: "Delete",
+          onclick: () => deleteProvider(provider.provider_id),
+        }),
+      ),
+    ),
+    h(
+      "div",
+      { class: "provider-settings" },
+      h("div", { class: "label", text: "Settings" }),
+      h("pre", { class: "code", text: JSON.stringify(settings, null, 2) }),
+    ),
+  )
+}
+
+function renderProviderForm() {
+  const editing = state.editingProviderId !== null && state.editingProviderId !== "__new__"
+  return h(
+    "div",
+    { class: "card provider-form" },
+    h(
+      "div",
+      { class: "view-head" },
+      h("h2", { text: editing ? "Edit provider" : "Add provider" }),
+      h("button", { class: "btn btn-sm btn-ghost", type: "button", text: "Cancel", onclick: cancelEditingProvider }),
+    ),
+    h(
+      "form",
+      {
+        class: "provider-form-body",
+        onsubmit: (e) => {
+          e.preventDefault()
+          if (editing) updateProvider(state.providerForm.provider_id)
+          else createProvider()
+        },
+        novalidate: true,
+      },
+      h(
+        "div",
+        { class: "field" },
+        h("label", { class: "label", for: "prv-id", text: "Provider ID" }),
+        h("input", {
+          class: "input",
+          id: "prv-id",
+          disabled: editing,
+          placeholder: "e.g. myopenai",
+          value: state.providerForm.provider_id,
+          oninput: (e) => {
+            state.providerForm.provider_id = e.target.value
+          },
+        }),
+        editing ? h("div", { class: "muted", text: "Provider ID cannot be changed after creation." }) : null,
+      ),
+      h(
+        "div",
+        { class: "field" },
+        h("label", { class: "label", for: "prv-name", text: "Name" }),
+        h("input", {
+          class: "input",
+          id: "prv-name",
+          placeholder: "e.g. My OpenAI",
+          value: state.providerForm.name,
+          oninput: (e) => {
+            state.providerForm.name = e.target.value
+          },
+        }),
+      ),
+      h(
+        "div",
+        { class: "field" },
+        h("label", { class: "label", for: "prv-package", text: "Package" }),
+        h("input", {
+          class: "input",
+          id: "prv-package",
+          placeholder: '@opencode/ai/providers/openai-compatible',
+          value: state.providerForm.package,
+          oninput: (e) => {
+            state.providerForm.package = e.target.value
+          },
+        }),
+        h("div", { class: "muted", text: 'Example: @opencode/ai/providers/openai-compatible' }),
+      ),
+      h(
+        "div",
+        { class: "field" },
+        h("label", { class: "label", text: "Settings (JSON)" }),
+        h("textarea", {
+          class: "textarea",
+          placeholder: '{"baseURL": "https://api.openai.com/v1", "apiKey": "sk-..."}',
+          value: JSON.stringify(state.providerForm.settings, null, 2),
+          oninput: (e) => {
+            try {
+              state.providerForm.settings = e.target.value ? JSON.parse(e.target.value) : {}
+            } catch {
+              // invalid JSON, keep previous
+            }
+          },
+        }),
+      ),
+      h(
+        "div",
+        { class: "field" },
+        h("label", { class: "label", text: "Models (JSON)" }),
+        h("textarea", {
+          class: "textarea",
+          placeholder: '{"gpt-4": {"name": "GPT-4", "capabilities": {"tools": true, "input": ["text"], "output": ["text"], "temperature": true}}}',
+          value: JSON.stringify(state.providerForm.models, null, 2),
+          oninput: (e) => {
+            try {
+              state.providerForm.models = e.target.value ? JSON.parse(e.target.value) : {}
+            } catch {
+              // invalid JSON, keep previous
+            }
+          },
+        }),
+      ),
+      h("div", { class: "muted", text: "API keys are encrypted at rest and masked in the UI. The secret is never logged." }),
+      h(
+        "div",
+        {},
+        h("button", {
+          class: "btn btn-primary",
+          type: "submit",
+          text: editing ? "Update provider" : "Create provider",
+        }),
+      ),
+    ),
+  )
+}
+
+// ─── rendering: OpenCode capabilities ────────────────────────────────────────
+
+function renderCapabilitiesTab() {
+  return h(
+    "div",
+    { class: "capabilities-scroll" },
+    h(
+      "div",
+      { class: "view-head" },
+      h("div", {}, h("h2", { text: "Capabilities" }), h("p", { text: "OpenCode engine capabilities for this project." })),
+      h("div", { class: "spacer" }),
+      h("button", { class: "btn btn-sm", type: "button", text: "Refresh", onclick: loadCapabilities }),
+    ),
+    state.capabilitiesLoading ? h("div", { class: "muted", text: "Loading capabilities…" }) : null,
+    h("h3", { text: "Agents" }),
+    state.agents.length === 0
+      ? h("div", { class: "muted", text: "No agents registered." })
+      : h(
+          "div",
+          { class: "agent-list" },
+          state.agents.map((agent) =>
+            h(
+              "div",
+              { class: "status-row agent-row" },
+              h("span", { class: "spacer", text: agent.name || agent.id }),
+              h("span", { class: "faint", text: agent.mode || "" }),
+              h("button", {
+                class: "btn btn-sm btn-ghost",
+                type: "button",
+                text: "Use",
+                onclick: () => switchAgent(agent.id),
+              }),
+            ),
+          ),
+        ),
+    h("h3", { text: "Commands" }),
+    state.commands.length === 0
+      ? h("div", { class: "muted", text: "No commands registered." })
+      : h(
+          "div",
+          { class: "command-list" },
+          state.commands.map((cmd) => h("div", { class: "status-row" }, h("span", { class: "spacer", text: cmd.name }))),
+        ),
+    h("h3", { text: "Skills" }),
+    state.skills.length === 0
+      ? h("div", { class: "muted", text: "No skills registered." })
+      : h(
+          "div",
+          { class: "skill-list" },
+          state.skills.map((skill) => h("div", { class: "status-row" }, h("span", { class: "spacer", text: skill.id }))),
+        ),
+    h("h3", { text: "MCP Servers" }),
+    Object.keys(state.mcpServers).length === 0
+      ? h("div", { class: "muted", text: "No MCP servers configured." })
+      : h(
+          "div",
+          { class: "mcp-list" },
+          Object.entries(state.mcpServers).map(([name, server]) =>
+            h("div", { class: "status-row" }, h("span", { class: "spacer", text: name })),
+          ),
+        ),
+    h("h3", { text: "Engine Config" }),
+    state.engineConfig && Object.keys(state.engineConfig).length > 0
+      ? h("pre", { class: "code", text: JSON.stringify(state.engineConfig, null, 2) })
+      : h("div", { class: "muted", text: "No engine config." }),
   )
 }
 
@@ -1856,6 +2405,8 @@ function renderProjectArea() {
     { id: "sessions", label: "Sessions" },
     { id: "files", label: "Files" },
     { id: "git", label: "Git" },
+    { id: "providers", label: "Providers" },
+    { id: "capabilities", label: "Capabilities" },
   ]
   return h(
     "div",
@@ -1881,7 +2432,11 @@ function renderProjectArea() {
       ? renderSessionsTab()
       : state.tab === "files"
         ? renderFilesTab()
-        : renderGitTab(),
+        : state.tab === "git"
+          ? renderGitTab()
+          : state.tab === "providers"
+            ? renderProvidersTab()
+            : renderCapabilitiesTab(),
   )
 }
 

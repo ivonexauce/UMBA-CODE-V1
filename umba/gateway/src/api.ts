@@ -3,17 +3,28 @@ import { rmSync } from "node:fs"
 import { entitlements, meKeys, type Identity } from "./backai"
 import { config, logError, logInfo } from "./config"
 import {
+  deleteWorkspaceProvider,
   deleteWorkspaceRow,
   getProject,
   getWorkspace,
+  getWorkspaceProvider,
   insertProject,
   insertWorkspace,
+  insertWorkspaceProvider,
   listProjects,
   listWorkspaces,
+  listWorkspaceProviders,
   nextWorkspaceSlot,
   projectSlugExists,
   type ProjectRow,
+  type ProviderModel,
+  type WorkspaceProviderRow,
   type WorkspaceRow,
+  updateWorkspaceProvider,
+  validateProviderId,
+  validateProviderModels,
+  validateProviderPackage,
+  validateProviderSettings,
 } from "./db"
 import {
   createProjectDir,
@@ -23,7 +34,9 @@ import {
   modelAllowed,
   pickDefaultModel,
   projectDir,
+  resolveModelRef,
   resolveModels,
+  stopEngine,
   workspaceDir,
   type Engine,
   type NormalizedModel,
@@ -184,12 +197,17 @@ async function verifySession(engine: Engine, projectDirectory: string, sessionId
   }
 }
 
-async function listModelsFor(cookie: string, apiKey: string): Promise<NormalizedModel[]> {
+async function listModelsFor(
+  cookie: string,
+  apiKey: string,
+  tenantId?: string,
+  workspaceId?: string,
+): Promise<NormalizedModel[]> {
   try {
-    return await resolveModels({ cookie })
+    return await resolveModels({ cookie }, tenantId, workspaceId)
   } catch (error) {
     logError("model catalog lookup failed, trying workspace key", { error: String(error) })
-    return resolveModels({ apiKey })
+    return resolveModels({ apiKey }, tenantId, workspaceId)
   }
 }
 
@@ -296,7 +314,7 @@ route("GET", "workspaces/:ws/projects/:projectId/files", async ({ identity, para
   const rawPath = url.searchParams.get("path") ?? ""
   const relative = safeRelativePath(rawPath)
   if (relative === null) throw new HttpError(400, "VALIDATION_FAILED", "Invalid file path")
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   const response = await engineFetch(
     engine,
     `/api/fs/list?${locationQuery(dir, { path: relative })}`,
@@ -310,7 +328,7 @@ route("GET", "workspaces/:ws/projects/:projectId/files/content", async ({ identi
   const rawPath = url.searchParams.get("path") ?? ""
   const relative = safeRelativePath(rawPath)
   if (!relative) throw new HttpError(400, "VALIDATION_FAILED", "path is required")
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   const response = await engineFetch(
     engine,
     `/api/fs/read/${encodePathSegments(relative)}?${locationQuery(dir)}`,
@@ -332,7 +350,7 @@ route("GET", "workspaces/:ws/projects/:projectId/files/content", async ({ identi
 route("GET", "workspaces/:ws/projects/:projectId/git/status", async ({ identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   return relayJson(await engineFetch(engine, `/api/vcs/status?${locationQuery(dir)}`))
 })
 
@@ -348,7 +366,7 @@ route("GET", "workspaces/:ws/projects/:projectId/git/diff", async ({ identity, p
     const value = url.searchParams.get(key)
     if (value) extra[key] = value.slice(0, 200)
   }
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   return relayJson(await engineFetch(engine, `/api/vcs/diff?${locationQuery(dir, extra)}`))
 })
 
@@ -357,7 +375,7 @@ route("GET", "workspaces/:ws/projects/:projectId/git/diff", async ({ identity, p
 route("GET", "workspaces/:ws/projects/:projectId/sessions", async ({ identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   const query = new URLSearchParams({ directory: dir, order: "desc", limit: "100" })
   const response = await engineFetch(engine, `/api/session?${query.toString()}`)
   if (!response.ok) return relayJson(response)
@@ -391,13 +409,16 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions", async ({ req, ident
           ? (body.model as { id: string }).id
           : null
     if (!modelId) throw new HttpError(400, "VALIDATION_FAILED", "model.id is required")
-    const allowed = await listModelsFor(cookie, workspace.engine_key).catch(() => [])
+    const workspaceProviders = await listWorkspaceProviders(identity.tenantId, workspace.id)
+    const allowed = await listModelsFor(cookie, workspace.engine_key, identity.tenantId, workspace.id).catch(() => [])
     if (allowed.length > 0 && !modelAllowed(allowed, modelId)) {
       throw new HttpError(400, "MODEL_NOT_ALLOWED", "That model is not available on your plan")
     }
-    payload.model = { providerID: "backai", id: modelId }
+    const ref = resolveModelRef(allowed, workspaceProviders, modelId)
+    if (!ref) throw new HttpError(400, "MODEL_NOT_ALLOWED", "That model is not available on your plan")
+    payload.model = { providerID: ref.providerID, id: ref.id }
   }
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   const response = await engineFetch(engine, "/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -409,7 +430,7 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions", async ({ req, ident
 route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid", async ({ identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   return relayJson(await engineFetch(engine, `/api/session/${encodeURIComponent(params.sid!)}`))
 })
@@ -417,7 +438,7 @@ route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid", async ({ identi
 route("PATCH", "workspaces/:ws/projects/:projectId/sessions/:sid", async ({ req, identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   const body = await readJson(req)
   const payload: Record<string, unknown> = {}
@@ -436,7 +457,7 @@ route("PATCH", "workspaces/:ws/projects/:projectId/sessions/:sid", async ({ req,
 route("DELETE", "workspaces/:ws/projects/:projectId/sessions/:sid", async ({ identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   const response = await engineFetch(engine, `/api/session/${encodeURIComponent(params.sid!)}`, {
     method: "DELETE",
@@ -447,7 +468,7 @@ route("DELETE", "workspaces/:ws/projects/:projectId/sessions/:sid", async ({ ide
 route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/messages", async ({ identity, params, url }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   const order = url.searchParams.get("order") === "desc" ? "desc" : "asc"
   const rawLimit = Number(url.searchParams.get("limit") ?? "200")
@@ -463,7 +484,7 @@ route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/messages", async 
 route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/prompt", async ({ req, identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   const body = await readJson(req, 4 << 20)
   const text = typeof body.text === "string" ? body.text : ""
@@ -482,7 +503,7 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/prompt", async (
 route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/model", async ({ req, identity, cookie, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   const body = await readJson(req)
   const modelId =
@@ -492,14 +513,17 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/model", async ({
         ? (body.model as { id: string }).id
         : null
   if (!modelId) throw new HttpError(400, "VALIDATION_FAILED", "model.id is required")
-  const allowed = await listModelsFor(cookie, workspace.engine_key).catch(() => [])
+  const workspaceProviders = await listWorkspaceProviders(identity.tenantId, workspace.id)
+  const allowed = await listModelsFor(cookie, workspace.engine_key, identity.tenantId, workspace.id).catch(() => [])
   if (allowed.length > 0 && !modelAllowed(allowed, modelId)) {
     throw new HttpError(400, "MODEL_NOT_ALLOWED", "That model is not available on your plan")
   }
+  const ref = resolveModelRef(allowed, workspaceProviders, modelId)
+  if (!ref) throw new HttpError(400, "MODEL_NOT_ALLOWED", "That model is not available on your plan")
   const response = await engineFetch(engine, `/api/session/${encodeURIComponent(params.sid!)}/model`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: { providerID: "backai", id: modelId } }),
+    body: JSON.stringify({ model: { providerID: ref.providerID, id: ref.id } }),
   })
   return relayJson(response)
 })
@@ -507,7 +531,7 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/model", async ({
 route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/interrupt", async ({ identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   const response = await engineFetch(engine, `/api/session/${encodeURIComponent(params.sid!)}/interrupt`, {
     method: "POST",
@@ -518,7 +542,7 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/interrupt", asyn
 route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/permission", async ({ identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   return relayJson(
     await engineFetch(engine, `/api/session/${encodeURIComponent(params.sid!)}/permission`),
@@ -531,7 +555,7 @@ route(
   async ({ req, identity, params }) => {
     const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
     const dir = projectDir(workspace.id, project)
-    const engine = await ensureEngine(workspace)
+    const engine = await ensureEngine(workspace, identity.tenantId)
     await verifySession(engine, dir, params.sid!)
     const body = await readJson(req)
     const decision = body.decision
@@ -555,9 +579,232 @@ route(
 route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/diff", async ({ identity, params }) => {
   const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
   const dir = projectDir(workspace.id, project)
-  const engine = await ensureEngine(workspace)
+  const engine = await ensureEngine(workspace, identity.tenantId)
   await verifySession(engine, dir, params.sid!)
   return relayJson(await engineFetch(engine, `/api/session/${encodeURIComponent(params.sid!)}/diff`))
+})
+
+// ─── provider management (workspace-scoped) ──────────────────────────────────
+
+function maskSettings(settings: Record<string, unknown>): Record<string, unknown> {
+  const masked: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(settings)) {
+    const lower = key.toLowerCase()
+    if (lower.includes("key") || lower.includes("secret") || lower.includes("token") || lower.includes("password")) {
+      masked[key] = typeof value === "string" && value.length > 0 ? `***${value.slice(-4)}` : ""
+    } else {
+      masked[key] = value
+    }
+  }
+  return masked
+}
+
+function publicProvider(provider: WorkspaceProviderRow) {
+  return {
+    id: provider.id,
+    provider_id: provider.provider_id,
+    package: provider.package,
+    name: provider.name,
+    settings: maskSettings(provider.settings),
+    models: provider.models,
+    is_active: provider.is_active,
+    created_at: provider.created_at,
+    updated_at: provider.updated_at,
+  }
+}
+
+route("GET", "workspaces/:ws/providers", async ({ identity, params }) => {
+  const workspace = loadWorkspace(identity, params.ws!)
+  const providers = await listWorkspaceProviders(identity.tenantId, workspace.id)
+  return jsonResponse({ providers: providers.map(publicProvider) })
+})
+
+route("POST", "workspaces/:ws/providers", async ({ req, identity, params }) => {
+  const workspace = loadWorkspace(identity, params.ws!)
+  const body = await readJson(req)
+  const providerId = requireString(body.provider_id, "provider_id", { min: 1, max: 64 })
+  validateProviderId(providerId)
+  const name = optionalString(body.name, "name", 100) ?? providerId
+  const pkg = requireString(body.package, "package")
+  validateProviderPackage(pkg)
+  const settings = validateProviderSettings(
+    (typeof body.settings === "object" && body.settings !== null ? body.settings : {}) as Record<string, unknown>,
+  )
+  const models = validateProviderModels(body.models)
+  const row: WorkspaceProviderRow = {
+    id: newId("prv"),
+    workspace_id: workspace.id,
+    tenant_id: identity.tenantId,
+    provider_id: providerId,
+    package: pkg,
+    name,
+    settings,
+    models,
+    is_active: true,
+    created_at: Date.now(),
+    updated_at: Date.now(),
+  }
+  insertWorkspaceProvider(row)
+  stopEngine(workspace.id)
+  logInfo("workspace provider created", { workspaceId: workspace.id, providerId, tenantId: identity.tenantId })
+  return jsonResponse({ provider: publicProvider(row) }, 201)
+})
+
+route("GET", "workspaces/:ws/providers/:providerId", async ({ identity, params }) => {
+  const workspace = loadWorkspace(identity, params.ws!)
+  const provider = getWorkspaceProvider(identity.tenantId, workspace.id, params.providerId!)
+  if (!provider) throw new HttpError(404, "PROVIDER_NOT_FOUND", "Provider not found")
+  return jsonResponse({ provider: publicProvider(provider) })
+})
+
+route("PATCH", "workspaces/:ws/providers/:providerId", async ({ req, identity, params }) => {
+  const workspace = loadWorkspace(identity, params.ws!)
+  const existing = getWorkspaceProvider(identity.tenantId, workspace.id, params.providerId!)
+  if (!existing) throw new HttpError(404, "PROVIDER_NOT_FOUND", "Provider not found")
+  const body = await readJson(req)
+  const patch: {
+    name?: string
+    settings?: Record<string, unknown>
+    models?: Record<string, ProviderModel>
+    is_active?: boolean
+  } = {}
+  if (body.name !== undefined) patch.name = requireString(body.name, "name", { min: 1, max: 100 })
+  if (body.settings !== undefined) {
+    if (typeof body.settings !== "object" || body.settings === null || Array.isArray(body.settings)) {
+      throw new HttpError(400, "VALIDATION_FAILED", "settings must be an object")
+    }
+    patch.settings = validateProviderSettings(body.settings as Record<string, unknown>)
+  }
+  if (body.models !== undefined) patch.models = validateProviderModels(body.models)
+  if (body.is_active !== undefined) {
+    if (typeof body.is_active !== "boolean") throw new HttpError(400, "VALIDATION_FAILED", "is_active must be a boolean")
+    patch.is_active = body.is_active
+  }
+  const updated = updateWorkspaceProvider(identity.tenantId, workspace.id, params.providerId!, patch)
+  if (!updated) throw new HttpError(404, "PROVIDER_NOT_FOUND", "Provider not found")
+  stopEngine(workspace.id)
+  logInfo("workspace provider updated", { workspaceId: workspace.id, providerId: params.providerId, tenantId: identity.tenantId })
+  return jsonResponse({ provider: publicProvider(updated) })
+})
+
+route("DELETE", "workspaces/:ws/providers/:providerId", async ({ identity, params }) => {
+  const workspace = loadWorkspace(identity, params.ws!)
+  const existing = getWorkspaceProvider(identity.tenantId, workspace.id, params.providerId!)
+  if (!existing) throw new HttpError(404, "PROVIDER_NOT_FOUND", "Provider not found")
+  const deleted = deleteWorkspaceProvider(identity.tenantId, workspace.id, params.providerId!)
+  if (!deleted) throw new HttpError(404, "PROVIDER_NOT_FOUND", "Provider not found")
+  stopEngine(workspace.id)
+  logInfo("workspace provider deleted", { workspaceId: workspace.id, providerId: params.providerId, tenantId: identity.tenantId })
+  return jsonResponse({ ok: true })
+})
+
+// ─── OpenCode capability surfaces (proxy to engine) ──────────────────────────
+
+route("GET", "workspaces/:ws/projects/:projectId/agents", async ({ identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  return relayJson(await engineFetch(engine, `/api/agent?${locationQuery(dir)}`))
+})
+
+route("GET", "workspaces/:ws/projects/:projectId/commands", async ({ identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  return relayJson(await engineFetch(engine, `/api/command?${locationQuery(dir)}`))
+})
+
+route("GET", "workspaces/:ws/projects/:projectId/skills", async ({ identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  return relayJson(await engineFetch(engine, `/api/skill?${locationQuery(dir)}`))
+})
+
+route("GET", "workspaces/:ws/projects/:projectId/mcp", async ({ identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  return relayJson(await engineFetch(engine, `/api/mcp?${locationQuery(dir)}`))
+})
+
+route("PUT", "workspaces/:ws/projects/:projectId/mcp/:server", async ({ req, identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  const body = await readJson(req)
+  return relayJson(
+    await engineFetch(engine, `/api/experimental/mcp/${encodeURIComponent(params.server!)}?${locationQuery(dir)}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  )
+})
+
+route("DELETE", "workspaces/:ws/projects/:projectId/mcp/:server", async ({ identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  return relayJson(
+    await engineFetch(engine, `/api/experimental/mcp/${encodeURIComponent(params.server!)}?${locationQuery(dir)}`, {
+      method: "DELETE",
+    }),
+  )
+})
+
+route("GET", "workspaces/:ws/projects/:projectId/config", async ({ identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  return relayJson(await engineFetch(engine, `/api/config?${locationQuery(dir)}`))
+})
+
+route("PATCH", "workspaces/:ws/projects/:projectId/config", async ({ req, identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  const body = await readJson(req)
+  return relayJson(
+    await engineFetch(engine, `/api/config?${locationQuery(dir)}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  )
+})
+
+route("POST", "workspaces/:ws/projects/:projectId/files/write", async ({ req, identity, params, url }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const rawPath = url.searchParams.get("path") ?? ""
+  const relative = safeRelativePath(rawPath)
+  if (relative === null) throw new HttpError(400, "VALIDATION_FAILED", "Invalid file path")
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  const body = await req.arrayBuffer()
+  return relayJson(
+    await engineFetch(
+      engine,
+      `/api/experimental/fs/write?${locationQuery(dir, { path: relative })}`,
+      { method: "POST", headers: { "content-type": "application/octet-stream" }, body },
+    ),
+  )
+})
+
+route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/agent", async ({ req, identity, params }) => {
+  const { workspace, project } = loadProject(identity, params.ws!, params.projectId!)
+  const dir = projectDir(workspace.id, project)
+  const engine = await ensureEngine(workspace, identity.tenantId)
+  await verifySession(engine, dir, params.sid!)
+  const body = await readJson(req)
+  const agent = requireString(body.agent, "agent", { max: 64 })
+  if (!/^[A-Za-z0-9_-]+$/.test(agent)) throw new HttpError(400, "VALIDATION_FAILED", "Invalid agent")
+  const response = await engineFetch(engine, `/api/session/${encodeURIComponent(params.sid!)}/agent`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent }),
+  })
+  return relayJson(response)
 })
 
 export async function handleUmbaApi(

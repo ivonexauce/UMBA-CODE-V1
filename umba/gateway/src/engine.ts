@@ -4,23 +4,31 @@ import { createServer } from "node:net"
 import { join } from "node:path"
 import { BackaiHttpError, listModels, type BackaiModel } from "./backai"
 import { config, logError, logInfo } from "./config"
-import type { ProjectRow, WorkspaceRow } from "./db"
+import {
+  type ProjectRow,
+  type WorkspaceProviderRow,
+  type WorkspaceRow,
+  getWorkspaceProvider,
+  listWorkspaceProviders,
+} from "./db"
 
 export interface NormalizedModel {
   id: string
   display_name: string
   provider: string
+  providerID: string
   supports_tools: boolean
   supports_streaming: boolean
   prompt_usd_per_1m: number
   completion_usd_per_1m: number
 }
 
-function normalize(model: BackaiModel): NormalizedModel {
+function normalizeBackai(model: BackaiModel): NormalizedModel {
   return {
     id: model.id,
     display_name: model.display_name ?? model.id,
-    provider: model.provider ?? "backai",
+    provider: model.provider ?? "BackAI",
+    providerID: "backai",
     supports_tools: model.supports_tools !== false,
     supports_streaming: model.supports_streaming !== false,
     prompt_usd_per_1m: typeof model.prompt_usd_per_1m === "number" ? model.prompt_usd_per_1m : 0,
@@ -30,28 +38,67 @@ function normalize(model: BackaiModel): NormalizedModel {
 
 let catalogCache: { at: number; models: NormalizedModel[] } | null = null
 
-export async function resolveModels(auth: { cookie?: string; apiKey?: string }): Promise<NormalizedModel[]> {
-  let base: NormalizedModel[] = []
-  if (catalogCache && Date.now() - catalogCache.at < 30_000) {
-    base = catalogCache.models
-  } else {
-    base = (await listModels(auth)).map(normalize)
-    catalogCache = { at: Date.now(), models: base }
+function catalogStale(): boolean {
+  return !catalogCache || Date.now() - catalogCache.at >= 30_000
+}
+
+export async function resolveBackaiModels(auth: { cookie?: string; apiKey?: string }): Promise<NormalizedModel[]> {
+  if (catalogStale()) {
+    catalogCache = { at: Date.now(), models: (await listModels(auth)).map(normalizeBackai) }
   }
+  return catalogCache!.models
+}
+
+export async function resolveModels(
+  auth: { cookie?: string; apiKey?: string },
+  tenantId?: string,
+  workspaceId?: string,
+): Promise<NormalizedModel[]> {
   const byId = new Map<string, NormalizedModel>()
-  for (const model of base) byId.set(model.id, model)
+  const add = (model: NormalizedModel) => byId.set(model.id, model)
+  for (const model of await resolveBackaiModels(auth)) add(model)
   for (const model of config.extraModels) {
-    byId.set(model.id, {
+    add({
       id: model.id,
       display_name: model.display_name ?? model.id,
-      provider: model.provider ?? "custom",
+      provider: model.provider ?? "Custom",
+      providerID: model.provider ?? "custom",
       supports_tools: model.supports_tools !== false,
       supports_streaming: model.supports_streaming !== false,
       prompt_usd_per_1m: model.prompt_usd_per_1m ?? 0,
       completion_usd_per_1m: model.completion_usd_per_1m ?? 0,
     })
   }
+  if (tenantId && workspaceId) {
+    for (const model of await resolveWorkspaceProviderModels(tenantId, workspaceId).catch(() => [])) {
+      add(model)
+    }
+  }
   return [...byId.values()]
+}
+
+export async function resolveWorkspaceProviderModels(
+  tenantId: string,
+  workspaceId: string,
+): Promise<NormalizedModel[]> {
+  const providers = await listWorkspaceProviders(tenantId, workspaceId)
+  const models: NormalizedModel[] = []
+  for (const provider of providers) {
+    if (!provider.is_active) continue
+    for (const [modelId, model] of Object.entries(provider.models)) {
+      models.push({
+        id: modelId,
+        display_name: model.name ?? modelId,
+        provider: provider.name,
+        providerID: provider.provider_id,
+        supports_tools: model.capabilities?.tools !== false,
+        supports_streaming: model.capabilities?.input?.includes("text") !== false,
+        prompt_usd_per_1m: model.cost?.[0]?.input ?? 0,
+        completion_usd_per_1m: model.cost?.[0]?.output ?? 0,
+      })
+    }
+  }
+  return models
 }
 
 export function pickDefaultModel(models: NormalizedModel[]): string {
@@ -61,6 +108,22 @@ export function pickDefaultModel(models: NormalizedModel[]): string {
 
 export function modelAllowed(models: NormalizedModel[], modelId: string): boolean {
   return models.some((model) => model.id === modelId)
+}
+
+/** Resolve a model id to the engine `{providerID, id}` reference used by the
+ * session create/switch-model endpoints. BackAI-owned models use providerID
+ * "backai"; workspace provider models use their provider id. */
+export function resolveModelRef(
+  models: NormalizedModel[],
+  workspaceProviders: WorkspaceProviderRow[],
+  modelId: string,
+): { providerID: string; id: string } | null {
+  const model = models.find((m) => m.id === modelId)
+  if (!model) return null
+  if (model.providerID === "backai") return { providerID: "backai", id: modelId }
+  const provider = workspaceProviders.find((p) => p.provider_id === model.providerID && p.is_active)
+  if (provider && modelId in provider.models) return { providerID: model.providerID, id: modelId }
+  return null
 }
 
 export function workspaceDir(workspaceId: string): string {
@@ -160,41 +223,67 @@ function freePort(): Promise<number> {
   })
 }
 
-function engineConfigContent(ws: WorkspaceRow, models: NormalizedModel[]) {
+function engineCapabilities(supportsTools: boolean): Record<string, unknown> {
+  return {
+    tools: supportsTools,
+    input: ["text"],
+    output: ["text"],
+    temperature: true,
+    reasoning: { supported: false },
+  }
+}
+
+function engineConfigContent(
+  ws: WorkspaceRow,
+  models: NormalizedModel[],
+  workspaceProviders: WorkspaceProviderRow[],
+): Record<string, unknown> {
   const defaultModel = pickDefaultModel(models)
-  const providerModels: Record<string, unknown> = {}
+  const backaiModels: Record<string, unknown> = {}
+  const providerModelsByProvider: Record<string, Record<string, unknown>> = {}
   for (const model of models) {
-    providerModels[model.id] = {
+    const entry = {
       name: model.display_name,
-      capabilities: {
-        tools: model.supports_tools,
-        input: ["text"],
-        output: ["text"],
-        temperature: true,
-        reasoning: { supported: false },
-      },
+      capabilities: engineCapabilities(model.supports_tools),
       limit: { context: 200_000, output: 32_000 },
       cost: [{ input: model.prompt_usd_per_1m, output: model.completion_usd_per_1m }],
     }
+    if (model.providerID === "backai") {
+      backaiModels[model.id] = entry
+    } else {
+      if (!providerModelsByProvider[model.providerID]) providerModelsByProvider[model.providerID] = {}
+      providerModelsByProvider[model.providerID][model.id] = entry
+    }
   }
-  if (Object.keys(providerModels).length === 0) {
-    providerModels[defaultModel] = {
+  if (Object.keys(backaiModels).length === 0) {
+    backaiModels[defaultModel] = {
       name: defaultModel,
-      capabilities: { tools: true, input: ["text"], output: ["text"], temperature: true, reasoning: { supported: false } },
+      capabilities: engineCapabilities(true),
+    }
+  }
+  const providers: Record<string, unknown> = {
+    backai: {
+      name: "BackAI",
+      package: "@opencode/ai/providers/openai-compatible",
+      settings: {
+        baseURL: `${config.backaiRuntimeUrl}/api/v1/llm`,
+        apiKey: ws.engine_key,
+      },
+      models: backaiModels,
+    },
+  }
+  for (const provider of workspaceProviders) {
+    if (!provider.is_active) continue
+    const modelsMap: Record<string, unknown> = providerModelsByProvider[provider.provider_id] ?? {}
+    providers[provider.provider_id] = {
+      name: provider.name,
+      package: provider.package,
+      settings: provider.settings,
+      models: Object.keys(modelsMap).length > 0 ? modelsMap : { [defaultModel]: { name: defaultModel } },
     }
   }
   return {
-    providers: {
-      backai: {
-        name: "BackAI",
-        package: "@opencode/ai/providers/openai-compatible",
-        settings: {
-          baseURL: `${config.backaiRuntimeUrl}/api/v1/llm`,
-          apiKey: ws.engine_key,
-        },
-        models: providerModels,
-      },
-    },
+    providers,
     model: `backai/${defaultModel}`,
     update: "disable",
     share: "disabled",
@@ -209,23 +298,29 @@ function logTail(logPath: string, lines = 12): string {
   }
 }
 
-export async function ensureEngine(ws: WorkspaceRow): Promise<Engine> {
+export async function ensureEngine(ws: WorkspaceRow, tenantId: string): Promise<Engine> {
   const existing = engines.get(ws.id)
   if (existing && existing.proc.exitCode === null) return existing
   if (existing) engines.delete(ws.id)
   const inFlight = starting.get(ws.id)
   if (inFlight) return inFlight
-  const promise = startEngine(ws).finally(() => starting.delete(ws.id))
+  const promise = startEngine(ws, tenantId).finally(() => starting.delete(ws.id))
   starting.set(ws.id, promise)
   return promise
 }
 
-async function startEngine(ws: WorkspaceRow): Promise<Engine> {
+async function startEngine(ws: WorkspaceRow, tenantId: string): Promise<Engine> {
   createWorkspaceDirs(ws)
-  const models = await resolveModels({ apiKey: ws.engine_key }).catch((error) => {
-    if (config.extraModels.length > 0) return resolveModelsWithoutBackai()
-    throw error
-  })
+  const workspaceProviders = await listWorkspaceProviders(tenantId, ws.id)
+  const models = await resolveWorkspaceProviderModels(tenantId, ws.id)
+    .then((providerModels) => {
+      const byId = new Map<string, NormalizedModel>()
+      for (const m of providerModels) byId.set(m.id, m)
+      return [...byId.values()]
+    })
+    .catch(() => [] as NormalizedModel[])
+  const backaiModels = await resolveBackaiModels({ apiKey: ws.engine_key }).catch(() => [] as NormalizedModel[])
+  const allModels = [...backaiModels, ...models]
   const port = await freePort()
   const logPath = join(engineLogDir(), `engine-${ws.id}.log`)
   const logFd = openSync(logPath, "a")
@@ -245,7 +340,8 @@ async function startEngine(ws: WorkspaceRow): Promise<Engine> {
     TMPDIR: join(workspaceDir(ws.id), "tmp"),
     OPENCODE_PASSWORD: ws.engine_password,
     OPENCODE_SERVER_PASSWORD: ws.engine_password,
-    OPENCODE_CONFIG_CONTENT: JSON.stringify(engineConfigContent(ws, models)),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(engineConfigContent(ws, allModels, workspaceProviders)),
+    OPENCODE_DISABLE_MODELS_FETCH: String(config.disableModelsFetch),
     NO_COLOR: "1",
   }
   logInfo("starting engine", { workspaceId: ws.id, port })
@@ -258,7 +354,7 @@ async function startEngine(ws: WorkspaceRow): Promise<Engine> {
   })
   const authHeader = `Basic ${Buffer.from(`opencode:${ws.engine_password}`).toString("base64")}`
   const engine: Engine = { workspaceId: ws.id, port, baseUrl: `http://127.0.0.1:${port}`, authHeader, proc, logPath }
-  proc.exited.then((code) => {
+  proc.exited.then((code: number | null) => {
     if (engines.get(ws.id) === engine) engines.delete(ws.id)
     logInfo("engine exited", { workspaceId: ws.id, code })
   })
@@ -273,6 +369,7 @@ async function startEngine(ws: WorkspaceRow): Promise<Engine> {
         signal: AbortSignal.timeout(1500),
       })
       if (response.ok) {
+        await waitForModelCatalog(engine)
         engines.set(ws.id, engine)
         logInfo("engine ready", { workspaceId: ws.id, port })
         return engine
@@ -286,16 +383,26 @@ async function startEngine(ws: WorkspaceRow): Promise<Engine> {
   throw new Error(`UMBA engine did not become ready in time: ${logTail(logPath)}`)
 }
 
-async function resolveModelsWithoutBackai(): Promise<NormalizedModel[]> {
-  return config.extraModels.map((model) => ({
-    id: model.id,
-    display_name: model.display_name ?? model.id,
-    provider: model.provider ?? "custom",
-    supports_tools: model.supports_tools !== false,
-    supports_streaming: model.supports_streaming !== false,
-    prompt_usd_per_1m: model.prompt_usd_per_1m ?? 0,
-    completion_usd_per_1m: model.completion_usd_per_1m ?? 0,
-  }))
+/** Poll the engine model catalog until it is populated so sessions can resolve
+ * provider/model references immediately after startup. */
+async function waitForModelCatalog(engine: Engine): Promise<void> {
+  const deadline = Date.now() + 15_000
+  const Q = `location%5Bdirectory%5D=${encodeURIComponent(workspaceDir(engine.workspaceId))}`
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${engine.baseUrl}/api/model?${Q}`, {
+        headers: { authorization: engine.authHeader, accept: "application/json" },
+        signal: AbortSignal.timeout(1500),
+      })
+      if (response.ok) {
+        const body = (await response.json()) as { data?: unknown[] }
+        if (Array.isArray(body.data) && body.data.length > 0) return
+      }
+    } catch {
+      // not ready yet
+    }
+    await Bun.sleep(250)
+  }
 }
 
 export async function stopEngine(workspaceId: string) {

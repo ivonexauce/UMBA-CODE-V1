@@ -136,7 +136,7 @@ const LEGACY_SW_CACHE_RE = /^rune-v2-[0-9a-f]{12}$/;
 const REDEEM_TIMEOUT_MS = 10000;
 const REDEEM_MAX_BYTES = 65536;
 const VALID_PAIR_CODE = /^[A-Za-z0-9_-]+$/;
-const THEME_COLORS = { light: '#f6f4ef', dark: '#0b1322' };
+const THEME_COLORS = { light: '#f7f5f0', dark: '#14243a' };
 const THEME_KEYS = new Set([
   'opencode.global.dat:rune.settings',
   'opencode.global.dat:theme',

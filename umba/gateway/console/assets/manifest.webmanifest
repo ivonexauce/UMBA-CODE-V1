@@ -4,8 +4,8 @@
   "description": "UMBA CODE engineering console",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1322",
-  "theme_color": "#0b1322",
+  "background_color": "#14243a",
+  "theme_color": "#14243a",
   "icons": [
     {
       "src": "/assets/mark-512.png",

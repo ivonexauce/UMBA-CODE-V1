@@ -100,6 +100,10 @@ describe("Docker Compose deployment profiles", () => {
     expect(String(gateway.environment?.UMBA_PORT)).toBe("8088")
     expect(gateway.environment?.BACKAI_RUNTIME_URL).toBe("http://runtime:8080")
     expect(gateway.environment?.BACKAI_CUSTOMER_APP_URL).toBe("http://customer-app:3000")
+    expect(gateway.environment?.UMBA_PROVIDER_ENCRYPTION_KEY).toBe("${UMBA_PROVIDER_ENCRYPTION_KEY:-}")
+    expect(gateway.environment?.UMBA_DESKTOP_CLIENT_ID).toBe("${UMBA_DESKTOP_CLIENT_ID:-umba-code-desktop}")
+    expect(gateway.environment?.UMBA_DESKTOP_REDIRECT_URI).toBe("${UMBA_DESKTOP_REDIRECT_URI:-}")
+    expect(gateway.environment?.UMBA_TRUST_PROXY).toBe("${UMBA_TRUST_PROXY:-false}")
     expect(gateway.ports).toEqual(["${UMBA_BIND_ADDR:-127.0.0.1}:${UMBA_PORT:-8088}:8088"])
     expect(gateway.volumes).toEqual(["umba-data:/data"])
     expect(gateway.healthcheck?.test).toEqual(["CMD", "curl", "-fsS", "http://127.0.0.1:8088/api/umba/health"])
@@ -163,7 +167,9 @@ describe("Docker Compose deployment profiles", () => {
   test("prod overlay requires HTTPS and hardens the gateway container", async () => {
     const prod = parseYaml(await read("deploy/compose.prod.yaml")) as ComposeFile
     const gateway = prod.services.gateway
+    expect(gateway.environment?.UMBA_ENV).toBe("production")
     expect(gateway.environment?.UMBA_PUBLIC_URL).toContain("${UMBA_PUBLIC_URL:?")
+    expect(gateway.environment?.UMBA_PROVIDER_ENCRYPTION_KEY).toContain("${UMBA_PROVIDER_ENCRYPTION_KEY:?")
     expect(gateway.read_only).toBe(true)
     expect(gateway.tmpfs).toEqual(["/tmp"])
     expect(gateway.security_opt).toContain("no-new-privileges:true")
@@ -183,6 +189,7 @@ describe("Docker Compose deployment profiles", () => {
       "UMBA_DESKTOP_REDIRECT_URI=",
       "UMBA_DEV_RUNTIME_PORT=18080",
       "UMBA_LLM_ADAPTER=remote",
+      "UMBA_TRUST_PROXY=false",
     ]) {
       expect(envExample).toContain(key)
     }
@@ -291,18 +298,44 @@ describe("deploy.sh wrapper", () => {
         "-d",
       ])
 
-      const prodInsecure = await run(["up", "-d"], { UMBA_DEPLOY_PROFILE: "prod" })
+      const prodKey = Buffer.alloc(32, 5).toString("base64")
+      const prodInsecure = await run(["up", "-d"], { UMBA_DEPLOY_PROFILE: "prod", UMBA_PROVIDER_ENCRYPTION_KEY: prodKey })
       expect(prodInsecure.code).toBe(1)
       expect(prodInsecure.stderr).toContain(
         "The prod profile requires UMBA_PUBLIC_URL to be an https:// origin (set it in deploy/.env or the environment).",
       )
       expect(prodInsecure.lines).toBeNull()
 
-      const prodHttp = await run(["up", "-d"], { UMBA_DEPLOY_PROFILE: "prod", UMBA_PUBLIC_URL: "http://code.example.com" })
+      const prodHttp = await run(["up", "-d"], {
+        UMBA_DEPLOY_PROFILE: "prod",
+        UMBA_PUBLIC_URL: "http://code.example.com",
+        UMBA_PROVIDER_ENCRYPTION_KEY: prodKey,
+      })
       expect(prodHttp.code).toBe(1)
       expect(prodHttp.stderr).toContain("requires UMBA_PUBLIC_URL to be an https:// origin")
 
-      const prodHttps = await run(["up", "-d"], { UMBA_DEPLOY_PROFILE: "prod", UMBA_PUBLIC_URL: "https://code.example.com" })
+      const prodNoKey = await run(["up", "-d"], {
+        UMBA_DEPLOY_PROFILE: "prod",
+        UMBA_PUBLIC_URL: "https://code.example.com",
+      })
+      expect(prodNoKey.code).toBe(1)
+      expect(prodNoKey.stderr).toContain(
+        "The prod profile requires UMBA_PROVIDER_ENCRYPTION_KEY to be a base64-encoded 32-byte key",
+      )
+
+      const prodBadKey = await run(["up", "-d"], {
+        UMBA_DEPLOY_PROFILE: "prod",
+        UMBA_PUBLIC_URL: "https://code.example.com",
+        UMBA_PROVIDER_ENCRYPTION_KEY: "not-a-key",
+      })
+      expect(prodBadKey.code).toBe(1)
+      expect(prodBadKey.stderr).toContain("UMBA_PROVIDER_ENCRYPTION_KEY to be a base64-encoded 32-byte key")
+
+      const prodHttps = await run(["up", "-d"], {
+        UMBA_DEPLOY_PROFILE: "prod",
+        UMBA_PUBLIC_URL: "https://code.example.com",
+        UMBA_PROVIDER_ENCRYPTION_KEY: prodKey,
+      })
       expect(prodHttps.code).toBe(0)
       expect(prodHttps.lines?.slice(1)).toEqual([
         "compose",
@@ -379,8 +412,10 @@ describe("Kubernetes manifest", () => {
     const [serviceAccount, configMap, pvc, deployment, service] = docs
     expect(serviceAccount.automountServiceAccountToken).toBe(false)
 
+    expect(configMap.data?.UMBA_ENV).toBe("production")
     expect(configMap.data?.UMBA_PUBLIC_URL).toBe("https://code.example.com")
     expect(configMap.data?.UMBA_DESKTOP_CLIENT_ID).toBe("umba-code-desktop")
+    expect(configMap.data?.UMBA_TRUST_PROXY).toBe("false")
     expect(configMap.data?.BACKAI_RUNTIME_URL).toBe("http://runtime:8080")
     expect(configMap.data?.BACKAI_CUSTOMER_APP_URL).toBe("http://customer-app:3000")
     expect(configMap.data?.UMBA_PROVIDER_ENCRYPTION_KEY).toBeUndefined()
@@ -467,10 +502,12 @@ describe("Helm chart", () => {
     expect(values.serviceAccount.create).toBe(true)
     expect(values.service.type).toBe("ClusterIP")
     expect(values.service.port).toBe(80)
+    expect(values.config.environment).toBe("production")
     expect(values.config.publicUrl).toMatch(/^https:\/\//)
     expect(values.config.backaiRuntimeUrl).toBe("http://runtime:8080")
     expect(values.config.backaiCustomerAppUrl).toBe("http://customer-app:3000")
     expect(values.config.desktopClientId).toBe("umba-code-desktop")
+    expect(values.config.trustProxy).toBe("false")
     expect(values.config.engineUidBase).toBe("20000")
     expect(values.existingSecret).toBe("")
     expect(values.ingress.enabled).toBe(false)
@@ -514,10 +551,12 @@ describe("Helm chart", () => {
 
     const configMap = await read("deploy/charts/umba-code/templates/configmap.yaml")
     for (const key of [
+      "UMBA_ENV",
       "UMBA_PUBLIC_URL",
       "BACKAI_RUNTIME_URL",
       "BACKAI_CUSTOMER_APP_URL",
       "UMBA_DESKTOP_CLIENT_ID",
+      "UMBA_TRUST_PROXY",
       "UMBA_DESKTOP_REDIRECT_URI",
       "UMBA_MAX_PROMPT_CHARS",
       "UMBA_ENGINE_UID_BASE",

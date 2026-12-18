@@ -77,7 +77,7 @@ bun install
 bun run dev                                      # run the rebranded TUI from source
 cd packages/cli && bun run build --single --skip-web-ui   # standalone binary for this host
 
-cd umba && bun test                              # UMBA + gateway tests (117 tests, 9 files)
+cd umba && bun test                              # UMBA + gateway tests (131 tests, 10 files)
 cd packages/desktop && bash scripts/guardrails.sh # desktop guardrails (14/14)
 
 umba/scripts/e2e-gateway.sh                      # API E2E against a running gateway
@@ -90,7 +90,7 @@ helm lint deploy/charts/umba-code && helm template umba-code deploy/charts/umba-
 kubectl apply --dry-run=client --validate=false -f deploy/k8s/umba-code.yaml
 ```
 
-Current verified test totals (2026-12-18): `cd umba && bun test` → **117 pass, 0 fail, 1362 expect() calls across 9 files** (`umba/tests`: 73 tests / 4 files; `umba/gateway/test`: 44 tests / 5 files). `cd packages/desktop && bash scripts/guardrails.sh` → `guardrails: ok (14/14 passed)`. Native desktop Rune build is not executable in this environment; see [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) and [`docs/V1_RELEASE_READINESS.md`](docs/V1_RELEASE_READINESS.md).
+Current verified test totals (2026-12-18): `cd umba && bun test` → **131 pass, 0 fail, 1750 expect() calls across 10 files** (`umba/tests`: 73 tests / 4 files; `umba/gateway/test`: 58 tests / 6 files). `cd packages/desktop && bash scripts/guardrails.sh` → `guardrails: ok (14/14 passed)`. The native Rune desktop app was built on macOS arm64 and rendered real offscreen scenes; see [`docs/V1_PHASE2_COMPLETION_REPORT.md`](docs/V1_PHASE2_COMPLETION_REPORT.md) for verification scope and remaining blockers.
 
 See [`docs/LOCAL_DEVELOPMENT.md`](docs/LOCAL_DEVELOPMENT.md) for running the gateway from source against local BackAI and the dev mock LLM.
 

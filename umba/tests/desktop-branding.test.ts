@@ -39,23 +39,27 @@ async function expectIcns(relative: string) {
 describe("UMBA CODE brand assets", () => {
   test("SVG marks carry the navy, cream and gold palette without old upstream fills", async () => {
     const expected: Record<string, string[]> = {
-      "packages/identity/mark.svg": ["#0B1322", "#F6F4EF", "#C6A767"],
-      "packages/identity/mark-light.svg": ["#F6F4EF", "#0B1322", "#8C6F35"],
-      "packages/ui/src/assets/favicon/favicon.svg": ["#0B1322", "#F6F4EF", "#C6A767"],
-      "packages/ui/src/assets/favicon/favicon-v3.svg": ["#0B1322", "#F6F4EF", "#C6A767"],
-      "umba/gateway/console/assets/favicon.svg": ["#0B1322", "#F6F4EF", "#C6A767"],
-      "umba/gateway/console/assets/mark.svg": ["#0B1322", "#F6F4EF", "#C6A767"],
+      "packages/identity/mark.svg": ["#14243A", "#F7F5F0", "#B49A63"],
+      "packages/identity/mark-light.svg": ["#F7F5F0", "#14243A", "#7D6938"],
+      "packages/ui/src/assets/favicon/favicon.svg": ["#14243A", "#F7F5F0", "#B49A63"],
+      "packages/ui/src/assets/favicon/favicon-v3.svg": ["#14243A", "#F7F5F0", "#B49A63"],
+      "umba/gateway/console/assets/favicon.svg": ["#14243A", "#F7F5F0", "#B49A63"],
+      "umba/gateway/console/assets/mark.svg": ["#14243A", "#F7F5F0", "#B49A63"],
     }
     for (const [file, fills] of Object.entries(expected)) {
       const svg = await read(file)
       expect(svg).toContain("<title>UMBA CODE</title>")
       expect(svg).toContain('aria-label="UMBA CODE"')
       for (const fill of fills) expect(svg).toContain(`fill="${fill}"`)
-      for (const old of ["#131010", "#17181C", "#FDFCFC", "#5A5858"]) expect(svg).not.toContain(old)
+      for (const old of ["#131010", "#17181C", "#FDFCFC", "#5A5858", "#0B1322", "#F6F4EF", "#C6A767", "#8C6F35"]) {
+        expect(svg.toLowerCase()).not.toContain(old.toLowerCase())
+      }
     }
     const consoleLogo = await read("packages/desktop/plugins/browser/icons/console-logo.svg")
-    expect(consoleLogo).toContain("#0B1322")
-    expect(consoleLogo).toContain("#C6A767")
+    expect(consoleLogo).toContain("#14243A")
+    expect(consoleLogo).toContain("#B49A63")
+    expect(consoleLogo).toContain("#F7F5F0")
+    expect(consoleLogo).not.toContain("#0B1322")
     expect(consoleLogo).not.toContain("#131010")
     expect(consoleLogo).not.toContain("#5A5858")
   })
@@ -64,8 +68,11 @@ describe("UMBA CODE brand assets", () => {
     const source = await read("packages/desktop/crates/opencode-kit/src/model/mod.rs")
     const line = source.split("\n").find((entry) => entry.startsWith("const OPENCODE_FAVICON"))
     expect(line).toBeDefined()
-    expect(line).toContain('fill=\\"#0B1322\\"')
-    expect(line).toContain('fill=\\"#C6A767\\"')
+    expect(line).toContain('fill=\\"#14243A\\"')
+    expect(line).toContain('fill=\\"#B49A63\\"')
+    expect(line).toContain('fill=\\"#F7F5F0\\"')
+    expect(line).not.toContain('fill=\\"white\\"')
+    expect(line).not.toContain("#0B1322")
     expect(line).not.toContain("#131010")
     expect(line).not.toContain("#5A5858")
   })
@@ -157,11 +164,14 @@ describe("UMBA CODE product palette and metadata", () => {
     )
     expect(theme.name).toBe("UMBA CODE")
     expect(Object.keys(theme.palette).length).toBeGreaterThanOrEqual(159)
-    expect(theme.palette["grey-1200"]).toBe("#0f1621ff")
-    expect(theme.palette["gold-400"]).toBe("#d4b878ff")
-    expect(theme.palette["gold-500"]).toBe("#bfa05eff")
-    expect(theme.palette["gold-600"]).toBe("#a58648ff")
-    expect(theme.palette["gold-700"]).toBe("#866a36ff")
+    expect(theme.palette["grey-1200"]).toBe("#0e1b2cff")
+    expect(theme.palette["grey-1100"]).toBe("#14243aff")
+    expect(theme.palette["gold-400"]).toBe("#c9b17aff")
+    expect(theme.palette["gold-500"]).toBe("#b49a63ff")
+    expect(theme.palette["gold-600"]).toBe("#99804dff")
+    expect(theme.palette["gold-700"]).toBe("#7d673bff")
+    expect(theme.palette["blue-400"]).toBe("#7fa7cdff")
+    expect(theme.palette["blue-600"]).toBe("#245b8fff")
 
     const themes = JSON.parse(await read("packages/desktop/apps/desktop/assets/themes.json")) as Array<{
       id: string
@@ -171,8 +181,13 @@ describe("UMBA CODE product palette and metadata", () => {
     }>
     const oc2 = themes.find((entry) => entry.id === "oc-2")
     expect(oc2?.name).toBe("UMBA CODE")
-    expect(oc2?.light["text-stronger"]).toBe("#0f1621ff")
-    expect(oc2?.dark["background-stronger"]).toBe("#121a26ff")
+    expect(oc2?.light["text-stronger"]).toBe("#14243aff")
+    expect(oc2?.light["icon-interactive-base"]).toBe("#245b8fff")
+    expect(oc2?.light["icon-warning-base"]).toBe("#8e793fff")
+    expect(oc2?.dark["text-stronger"]).toBe("#f7f5f0ff")
+    expect(oc2?.dark["background-stronger"]).toBe("#1a2d45ff")
+    expect(oc2?.dark["icon-interactive-base"]).toBe("#7fa7cdff")
+    expect(oc2?.dark["icon-warning-base"]).toBe("#c9b17aff")
   })
 
   test("desktop locales carry UMBA CODE names, description, copyright and website", async () => {
@@ -194,15 +209,15 @@ describe("UMBA CODE product palette and metadata", () => {
     const index = await read("packages/desktop/apps/web/index.html")
     expect(index).toContain("<title>UMBA CODE</title>")
     expect(index).toContain('name="apple-mobile-web-app-title" content="UMBA CODE"')
-    expect(index).toContain('content="#f6f4ef"')
-    expect(index).toContain('content="#0b1322"')
-    expect(index).toContain("--bg-deep: #f6f4ef")
-    expect(index).toContain("--bg-deep: #0b1322")
+    expect(index).toContain('content="#f7f5f0"')
+    expect(index).toContain('content="#14243a"')
+    expect(index).toContain("--bg-deep: #f7f5f0")
+    expect(index).toContain("--bg-deep: #14243a")
     expect(index).not.toContain("#fafafa")
     expect(index).not.toContain("#080808")
 
     const boot = await read("packages/desktop/apps/web/boot.js")
-    expect(boot).toContain("const THEME_COLORS = { light: '#f6f4ef', dark: '#0b1322' };")
+    expect(boot).toContain("const THEME_COLORS = { light: '#f7f5f0', dark: '#14243a' };")
     expect(boot).not.toContain("light: '#fafafa'")
 
     const webManifest = await readJson<{
@@ -215,10 +230,10 @@ describe("UMBA CODE product palette and metadata", () => {
     }>("packages/desktop/apps/web/pwa/manifest.webmanifest")
     expect(webManifest.name).toBe("UMBA CODE")
     expect(webManifest.short_name).toBe("UMBA")
-    expect(webManifest.background_color).toBe("#f6f4ef")
-    expect(webManifest.theme_color).toBe("#f6f4ef")
-    expect(webManifest.user_preferences.color_scheme_dark.background_color).toBe("#0b1322")
-    expect(webManifest.user_preferences.color_scheme_dark.theme_color).toBe("#0b1322")
+    expect(webManifest.background_color).toBe("#f7f5f0")
+    expect(webManifest.theme_color).toBe("#f7f5f0")
+    expect(webManifest.user_preferences.color_scheme_dark.background_color).toBe("#14243a")
+    expect(webManifest.user_preferences.color_scheme_dark.theme_color).toBe("#14243a")
     expect(webManifest.icons.map((icon) => icon.src)).toEqual([
       "icons/icon-192.png",
       "icons/icon-512.png",
@@ -235,29 +250,31 @@ describe("UMBA CODE product palette and metadata", () => {
     }>("packages/ui/src/assets/favicon/site.webmanifest")
     expect(siteManifest.name).toBe("UMBA CODE")
     expect(siteManifest.short_name).toBe("UMBA")
-    expect(siteManifest.theme_color).toBe("#0b1322")
-    expect(siteManifest.background_color).toBe("#0b1322")
+    expect(siteManifest.theme_color).toBe("#14243a")
+    expect(siteManifest.background_color).toBe("#14243a")
   })
 
   test("gateway console and desktop-auth pages share the navy/gold palette", async () => {
     const css = await read("umba/gateway/console/styles.css")
-    expect(css).toContain("--bg: #0b1322;")
-    expect(css).toContain("--bg-raised: #101a2c;")
-    expect(css).toContain("--text: #f6f4ef;")
-    expect(css).toContain("--accent: #c6a767;")
+    expect(css).toContain("--bg: #14243a;")
+    expect(css).toContain("--bg-raised: #1a2d45;")
+    expect(css).toContain("--text: #f7f5f0;")
+    expect(css).toContain("--accent: #b49a63;")
+    expect(css).toContain("--blue: #245b8f;")
     expect(css).not.toContain("#131010")
-    expect(css).not.toContain("#b49a63")
+    expect(css).not.toContain("#0b1322")
     expect(css).not.toContain("#2b2525")
 
     const authCss = await read("umba/gateway/console/desktop-auth.css")
-    expect(authCss).toContain("--bg: #0b0d12;")
-    expect(authCss).toContain("--bg-navy: #101828;")
-    expect(authCss).toContain("--gold: #c6a767;")
-    expect(authCss).toContain("--text: #f6f4ef;")
+    expect(authCss).toContain("--bg: #0f1c2e;")
+    expect(authCss).toContain("--bg-navy: #14243a;")
+    expect(authCss).toContain("--gold: #b49a63;")
+    expect(authCss).toContain("--text: #f7f5f0;")
+    expect(authCss).toContain("--blue: #245b8f;")
 
     const html = await read("umba/gateway/console/index.html")
     expect(html).toContain("<title>UMBA CODE Console</title>")
-    expect(html).toContain('name="theme-color" content="#0b1322"')
+    expect(html).toContain('name="theme-color" content="#14243a"')
 
     const manifest = await readJson<{
       name: string
@@ -267,8 +284,8 @@ describe("UMBA CODE product palette and metadata", () => {
     }>("umba/gateway/console/assets/manifest.webmanifest")
     expect(manifest.name).toBe("UMBA CODE Console")
     expect(manifest.short_name).toBe("UMBA CODE")
-    expect(manifest.theme_color).toBe("#0b1322")
-    expect(manifest.background_color).toBe("#0b1322")
+    expect(manifest.theme_color).toBe("#14243a")
+    expect(manifest.background_color).toBe("#14243a")
   })
 
   test("build, packaging and installer scripts show UMBA CODE while preserving upstream identifiers", async () => {
@@ -321,7 +338,7 @@ describe("UMBA CODE product palette and metadata", () => {
     expect(appManifest).not.toContain("Anomaly.OpenCodeRune")
   })
 
-  test("desktop user-visible strings and links are rebranded and updater risk stays documented", async () => {
+  test("desktop user-visible strings and links are rebranded and updater is fail-closed", async () => {
     const rustFiles: Array<[string, string]> = [
       ["packages/desktop/apps/desktop/src/shell/menus/app_menu.rs", "UMBA CODE"],
       ["packages/desktop/apps/desktop/src/shell/menus/menubar.rs", "UMBA-CODE-V1"],
@@ -360,9 +377,17 @@ describe("UMBA CODE product palette and metadata", () => {
     expect(about).toContain("https://github.com/ivonexauce/UMBA-CODE-V1")
 
     const updaterConfig = await read("packages/desktop/features/updater/src/config.rs")
-    expect(updaterConfig).toContain('const DEFAULT_SERVICE_URL: &str = "https://opencode.ai/update";')
+    expect(updaterConfig).not.toContain("DEFAULT_SERVICE_URL")
+    expect(updaterConfig).toContain('option_env!("UMBA_UPDATE_FEED_URL")')
+    expect(updaterConfig).toContain('option_env!("UMBA_UPDATE_ED25519_PUBLIC_KEYS")')
+    expect(updaterConfig).toContain('option_env!("UMBA_UPDATE_MAC_TEAM_ID")')
+    expect(updaterConfig).toContain('option_env!("UMBA_UPDATE_WINDOWS_PUBLISHERS")')
+    expect(updaterConfig).toContain("signature_mode: SignatureMode::Required")
+    expect(updaterConfig).toContain("enforce_monotonic_sequence: true")
+    expect(updaterConfig).toContain("is_upstream_update_host")
+    expect(updaterConfig).toContain("Missing values disable production")
     const brandingDoc = await read("docs/BRANDING_CHANGES.md")
-    expect(brandingDoc).toContain("https://opencode.ai/update")
+    expect(brandingDoc).toContain("UMBA_UPDATE_FEED_URL")
     expect(brandingDoc).toContain("release blocker")
   })
 })

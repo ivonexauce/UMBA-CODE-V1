@@ -1407,7 +1407,7 @@
   "plugin.updater.action.unavailable": "Updates unavailable",
   "plugin.updater.check.description": "Manually check for updates and install if available",
   "plugin.updater.check.title": "Check for updates",
-  "plugin.updater.check.unavailable": "This build is updated outside UMBA CODE, for example by your package manager.",
+  "plugin.updater.check.unavailable": "Automatic updates are disabled for this UMBA CODE build.",
   "plugin.updater.dialog.checkFailed.message": "Update check failed.",
   "plugin.updater.dialog.checkFailed.title": "Update Error",
   "plugin.updater.dialog.later": "Later",

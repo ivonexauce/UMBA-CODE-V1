@@ -56,6 +56,12 @@ export const config = {
   engineReadyTimeoutMs: Number(env("UMBA_ENGINE_READY_TIMEOUT_MS", "60000")),
   disableModelsFetch: env("UMBA_DISABLE_MODELS_FETCH", "true") === "true",
   maxPromptChars: Number(env("UMBA_MAX_PROMPT_CHARS", "100000")),
+  desktopClientId: env("UMBA_DESKTOP_CLIENT_ID", "umba-code-desktop"),
+  desktopRedirectUri: env("UMBA_DESKTOP_REDIRECT_URI", ""), // defaults to `${publicUrl}/desktop-auth/callback`
+  desktopAccessTtlSeconds: Number(env("UMBA_DESKTOP_ACCESS_TTL_SECONDS", "900")),
+  desktopRefreshTtlSeconds: Number(env("UMBA_DESKTOP_REFRESH_TTL_SECONDS", "2592000")),
+  desktopFlowTtlSeconds: Number(env("UMBA_DESKTOP_FLOW_TTL_SECONDS", "600")),
+  desktopCodeTtlSeconds: Number(env("UMBA_DESKTOP_CODE_TTL_SECONDS", "120")),
   logLevel: env("UMBA_LOG_LEVEL", "info"),
 }
 

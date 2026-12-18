@@ -1,0 +1,7 @@
+UMBA CODE gateway chart installed.
+
+1. Confirm config.publicUrl is your public HTTPS origin (currently {{ .Values.config.publicUrl }}).
+2. Confirm BackAI is reachable at {{ .Values.config.backaiRuntimeUrl }} and {{ .Values.config.backaiCustomerAppUrl }}.
+3. Secret (optional): create {{ include "umba-code.secretName" . }} with UMBA_PROVIDER_ENCRYPTION_KEY before enabling provider secrets in production.
+4. Run exactly one gateway replica; the SQLite registry and workspace engines are single-instance.
+5. Terminate TLS at your ingress or reverse proxy; do not expose the gateway Service directly to the internet.

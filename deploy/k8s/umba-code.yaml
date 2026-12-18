@@ -1,0 +1,187 @@
+# UMBA CODE gateway Kubernetes manifest (single instance, advanced option).
+#
+# Compose is the primary V1 deployment (see docs/DEPLOYMENT.md). Use this
+# manifest when a Kubernetes cluster is already operated and BackAI's runtime
+# and customer-app services are reachable from the cluster (in-cluster or via
+# HTTPS URLs patched into umba-code-config).
+#
+# Before applying:
+#   1. Build and push the gateway image, then update image below.
+#   2. Edit umba-code-config so UMBA_PUBLIC_URL is your HTTPS origin.
+#   3. Optionally create the secret referenced by the deployment for
+#      UMBA_PROVIDER_ENCRYPTION_KEY:
+#        kubectl -n umba-code create secret generic umba-code-secrets \
+#          --from-literal=UMBA_PROVIDER_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+#   4. kubectl create namespace umba-code
+#      kubectl -n umba-code apply -f deploy/k8s/umba-code.yaml
+#
+# No credentials are embedded here. The gateway registry is a local SQLite
+# database on one ReadWriteOnce volume, so run exactly one replica.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: umba-code
+  labels:
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/component: gateway
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: umba-code-config
+  labels:
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/component: gateway
+data:
+  # Replace with the public HTTPS origin served by your ingress/reverse proxy.
+  UMBA_PUBLIC_URL: "https://code.example.com"
+  # Point these at BackAI services reachable from this namespace (or HTTPS URLs).
+  BACKAI_RUNTIME_URL: "http://runtime:8080"
+  BACKAI_CUSTOMER_APP_URL: "http://customer-app:3000"
+  UMBA_DESKTOP_CLIENT_ID: "umba-code-desktop"
+  UMBA_DESKTOP_REDIRECT_URI: ""
+  UMBA_MAX_PROMPT_CHARS: "100000"
+  UMBA_ENGINE_UID_BASE: "20000"
+  UMBA_DEFAULT_MODEL: ""
+  UMBA_EXTRA_MODELS: ""
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: umba-code-data
+  labels:
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/component: gateway
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: umba-code
+  labels:
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/component: gateway
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: umba-code
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: umba-code
+        app.kubernetes.io/component: gateway
+    spec:
+      serviceAccountName: umba-code
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: umba-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8088
+              protocol: TCP
+          env:
+            - name: UMBA_HOST
+              value: "0.0.0.0"
+            - name: UMBA_PORT
+              value: "8088"
+            - name: UMBA_DATA_DIR
+              value: "/data"
+            - name: UMBA_BIN
+              value: "/usr/local/bin/umba"
+          envFrom:
+            - configMapRef:
+                name: umba-code-config
+            - secretRef:
+                name: umba-code-secrets
+                optional: true
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /api/umba/health
+              port: http
+              scheme: HTTP
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+            successThreshold: 1
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          securityContext:
+            # The gateway starts as root only to drop each workspace engine to a
+            # unique unprivileged UID with setpriv/chown; it needs these caps,
+            # cannot escalate or gain new privileges, and has a read-only rootfs.
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - DAC_OVERRIDE
+                - FOWNER
+                - KILL
+                - SETGID
+                - SETUID
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: umba-code-data
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: umba-code
+  labels:
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/component: gateway
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: umba-code
+    app.kubernetes.io/component: gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

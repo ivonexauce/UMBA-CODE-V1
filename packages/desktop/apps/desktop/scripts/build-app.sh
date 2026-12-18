@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds OpenCode.app / OpenCode Dev.app into OUT, ad-hoc signed, for the desktop release and PR
+# Builds UMBA CODE.app / UMBA CODE Dev.app into OUT, ad-hoc signed, for the desktop release and PR
 # workflows. opencode-rune-sign-macos.sh signs it with the Developer ID afterwards. Local dev
 # installs (ai.opencode.desktop.local) use apps/desktop/scripts/bundle.sh and are never touched here.
 #
@@ -8,7 +8,7 @@
 # Environment:
 #   OPENCODE_RUNE_VERSION        (stamped into apps/desktop/Cargo.toml first)
 #   OPENCODE_RUNE_BUILD_CHANNEL  (compiled in; `opencode-desktop --version` prints both)
-#   OPENCODE_RUNE_APP_NAME       (default: "OpenCode" on stable, "OpenCode Dev" on dev/other)
+#   OPENCODE_RUNE_APP_NAME       (default: "UMBA CODE" on stable, "UMBA CODE Dev" on dev/other)
 #   OPENCODE_RUNE_EXECUTABLE     (default: "OpenCode" on stable, "OpenCode Dev" on dev, "opencode-desktop" on other)
 #   OPENCODE_RUNE_SQUIRREL_BRIDGE (1 bundles the minimal Squirrel.framework ShipIt relaunch shim for
 #                                 Electron -> Rune cutover; default: 1 on stable/dev, 0 on beta/other)
@@ -57,13 +57,13 @@ OUT=${1:?usage: build-app.sh OUT}
 : "${OPENCODE_RUNE_VERSION:?Set OPENCODE_RUNE_VERSION}"
 : "${OPENCODE_RUNE_BUILD_CHANNEL:?Set OPENCODE_RUNE_BUILD_CHANNEL}"
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-# Match official OpenCode channel identities, executables, and icons (packages/desktop/src/main/identity.ts).
+# Preserve upstream channel identifiers, executables, and icons for compatibility (packages/desktop/src/main/identity.ts).
 # Squirrel.Mac renames the installed bundle to <CFBundleExecutable>.app on update, so packaged stable/dev
 # channels keep Electron's CFBundleExecutable ("OpenCode" / "OpenCode Dev") and ship a minimal
 # Squirrel.framework ShipIt relaunch shim for the one-time Electron -> Rune cutover.
 case "$OPENCODE_RUNE_BUILD_CHANNEL" in
   stable)
-    PRODUCT_NAME=OpenCode
+    PRODUCT_NAME="UMBA CODE"
     DEFAULT_EXE_NAME=OpenCode
     DEFAULT_BUNDLE_ID=ai.opencode.desktop
     DEFAULT_URL_SCHEME=opencode
@@ -72,7 +72,7 @@ case "$OPENCODE_RUNE_BUILD_CHANNEL" in
     DEFAULT_LEGACY_MACOS_TRAMPOLINE=0
     ;;
   dev)
-    PRODUCT_NAME="OpenCode Dev"
+    PRODUCT_NAME="UMBA CODE Dev"
     DEFAULT_EXE_NAME="OpenCode Dev"
     DEFAULT_BUNDLE_ID=ai.opencode.desktop.dev
     DEFAULT_URL_SCHEME=opencode
@@ -81,7 +81,7 @@ case "$OPENCODE_RUNE_BUILD_CHANNEL" in
     DEFAULT_LEGACY_MACOS_TRAMPOLINE=1
     ;;
   beta)
-    PRODUCT_NAME="OpenCode (Rune) Beta"
+    PRODUCT_NAME="UMBA CODE (Rune) Beta"
     DEFAULT_EXE_NAME=opencode-desktop
     DEFAULT_BUNDLE_ID=anomaly.opencode-rune.beta
     DEFAULT_URL_SCHEME=opencode-rune-beta
@@ -90,7 +90,7 @@ case "$OPENCODE_RUNE_BUILD_CHANNEL" in
     DEFAULT_LEGACY_MACOS_TRAMPOLINE=0
     ;;
   *)
-    PRODUCT_NAME="OpenCode Dev"
+    PRODUCT_NAME="UMBA CODE Dev"
     DEFAULT_EXE_NAME=opencode-desktop
     DEFAULT_BUNDLE_ID=ai.opencode.desktop.local
     DEFAULT_URL_SCHEME=opencode-local
@@ -727,7 +727,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSMicrophoneUsageDescription</key><string>$ESC_PRODUCT uses the microphone when you dictate prompts or join voice sessions.</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
-  <key>NSHumanReadableCopyright</key><string>Copyright © $(date +%Y) OpenCode</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright © $(date +%Y) UMBA Consulting Engineers</string>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
   <key>NSDesktopFolderUsageDescription</key><string>$ESC_PRODUCT uses files on your Desktop for projects you open and commands you run there.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>$ESC_PRODUCT uses files in your Documents folder for projects you open and commands you run there.</string>

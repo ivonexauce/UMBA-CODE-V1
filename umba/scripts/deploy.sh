@@ -5,6 +5,16 @@
 #   umba/scripts/deploy.sh up -d --build
 #   umba/scripts/deploy.sh logs -f gateway
 #   umba/scripts/deploy.sh down
+#
+# Environment:
+#   UMBA_DEPLOY_PROFILE  Optional overlay:
+#                          unset/base  minimal stack (deploy/compose.yaml)
+#                          dev         gateway watch mounts, loopback BackAI
+#                                      ports, deterministic mock LLM
+#                          prod        required public HTTPS origin, gateway
+#                                      read-only rootfs, dropped capabilities,
+#                                      JSON log rotation
+#   UMBA_COMPOSE_PROJECT Optional compose project name (default: umba)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,10 +32,36 @@ fi
 
 export UMBA_REPO_ROOT="$ROOT"
 
+compose_files=(-f .umba/backai/docker-compose.yml -f deploy/compose.yaml)
+case "${UMBA_DEPLOY_PROFILE:-}" in
+  ""|base)
+    ;;
+  dev)
+    compose_files+=(-f deploy/compose.dev.yaml)
+    ;;
+  prod)
+    prod_public_url="${UMBA_PUBLIC_URL:-}"
+    if [ -z "$prod_public_url" ]; then
+      prod_public_url="$(sed -n 's/^[[:space:]]*UMBA_PUBLIC_URL=//p' deploy/.env | tail -n 1 | tr -d '\r')"
+    fi
+    case "$prod_public_url" in
+      https://?*) ;;
+      *)
+        echo "The prod profile requires UMBA_PUBLIC_URL to be an https:// origin (set it in deploy/.env or the environment)." >&2
+        exit 1
+        ;;
+    esac
+    compose_files+=(-f deploy/compose.prod.yaml)
+    ;;
+  *)
+    echo "Unknown UMBA_DEPLOY_PROFILE='${UMBA_DEPLOY_PROFILE}' (use base, dev, or prod)" >&2
+    exit 1
+    ;;
+esac
+
 exec docker compose \
-  -p umba \
+  -p "${UMBA_COMPOSE_PROJECT:-umba}" \
   --env-file deploy/.env \
   --env-file .umba/backai/.env \
-  -f .umba/backai/docker-compose.yml \
-  -f deploy/compose.yaml \
+  "${compose_files[@]}" \
   "$@"

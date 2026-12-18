@@ -287,7 +287,7 @@ mod thin {
                 show(
                     std::ptr::null_mut(),
                     wide(message.as_ref()).as_ptr(),
-                    wide("OpenCode".as_ref()).as_ptr(),
+                    wide("UMBA CODE".as_ref()).as_ptr(),
                     MB_ICONERROR,
                 );
             }

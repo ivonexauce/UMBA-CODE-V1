@@ -7,12 +7,12 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#fafafa",
-  "theme_color": "#fafafa",
+  "background_color": "#f6f4ef",
+  "theme_color": "#f6f4ef",
   "user_preferences": {
     "color_scheme_dark": {
-      "background_color": "#080808",
-      "theme_color": "#080808"
+      "background_color": "#0b1322",
+      "theme_color": "#0b1322"
     }
   },
   "shortcuts": [

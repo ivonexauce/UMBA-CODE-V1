@@ -51,6 +51,14 @@ case "${UMBA_DEPLOY_PROFILE:-}" in
         exit 1
         ;;
     esac
+    prod_encryption_key="${UMBA_PROVIDER_ENCRYPTION_KEY:-}"
+    if [ -z "$prod_encryption_key" ]; then
+      prod_encryption_key="$(sed -n 's/^[[:space:]]*UMBA_PROVIDER_ENCRYPTION_KEY=//p' deploy/.env | tail -n 1 | tr -d '\r')"
+    fi
+    if ! printf '%s' "$prod_encryption_key" | grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
+      echo "The prod profile requires UMBA_PROVIDER_ENCRYPTION_KEY to be a base64-encoded 32-byte key (set it in deploy/.env or the environment)." >&2
+      exit 1
+    fi
     compose_files+=(-f deploy/compose.prod.yaml)
     ;;
   *)

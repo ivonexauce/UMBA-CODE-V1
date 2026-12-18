@@ -108,14 +108,14 @@ fn install_on_quit_enabled() -> bool {
 }
 
 /// Why updates are off: the isolated-run text when the updater said so (`ISOLATED`), else the
-/// package-manager text `action.ts` shows.
+/// unavailable text `action.ts` shows.
 fn disabled_description(error: Option<&str>) -> String {
     #[cfg(not(target_arch = "wasm32"))]
     if error == Some(opencode_feature_updater::ISOLATED) {
         return msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).");
     }
     let _ = error;
-    msg("check.unavailable", "This build is updated outside UMBA CODE, for example by your package manager.")
+    msg("check.unavailable", "Automatic updates are disabled for this UMBA CODE build.")
 }
 
 fn updater_error(app: &App) -> Option<String> {
@@ -143,7 +143,7 @@ fn view(app: &App, p: &Pal) -> El {
             "action.unavailable",
             "Updates unavailable",
             "check.unavailable",
-            "This build is updated outside UMBA CODE, for example by your package manager.",
+            "Automatic updates are disabled for this UMBA CODE build.",
             None,
         ),
         Some(_) => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),

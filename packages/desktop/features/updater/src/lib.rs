@@ -66,6 +66,9 @@ pub use store::{
 
 /// The `error` an `UpdaterState` in phase `disabled` carries when isolated (`RUNE_DIRS_ROOT`).
 pub const ISOLATED: &str = "isolated";
+/// The `error` an `UpdaterState` in phase `disabled` carries when no signed UMBA update feed
+/// was compiled into this build.
+pub const NOT_CONFIGURED: &str = "not_configured";
 
 /// Build identity supplied by the host binary so provenance stays in `apps/desktop`.
 #[derive(Clone, Copy, Debug)]

@@ -19,12 +19,17 @@ serviceAccount:
 podAnnotations: {}
 
 config:
+  # Production mode requires HTTPS origins and an operator-provided
+  # UMBA_PROVIDER_ENCRYPTION_KEY (supplied through existingSecret).
+  environment: "production"
   # Public HTTPS origin served by your ingress/reverse proxy. Replace before deploying.
   publicUrl: "https://code.example.com"
   # BackAI services reachable from this namespace (or HTTPS URLs).
   backaiRuntimeUrl: "http://runtime:8080"
   backaiCustomerAppUrl: "http://customer-app:3000"
   desktopClientId: "umba-code-desktop"
+  # Only enable behind a reverse proxy that overwrites X-Forwarded-For.
+  trustProxy: "false"
   desktopRedirectUri: ""
   maxPromptChars: "100000"
   engineUidBase: "20000"
@@ -32,10 +37,11 @@ config:
   extraModels: ""
 
 # Name of an existing Secret containing sensitive gateway environment variables
-# (for example UMBA_PROVIDER_ENCRYPTION_KEY and UMBA_LLM_REMOTE_TOKEN). When
-# empty, the deployment still references "<fullname>-secrets" as optional so a
-# missing secret does not block startup; create it before enabling features
-# that need secrets.
+# (for example UMBA_PROVIDER_ENCRYPTION_KEY and UMBA_LLM_REMOTE_TOKEN). The
+# production gateway requires UMBA_PROVIDER_ENCRYPTION_KEY and fails startup
+# without it. When empty, the deployment references "<fullname>-secrets" as
+# optional so the pod can start and report the configuration error; create it
+# before deploying.
 existingSecret: ""
 
 service:

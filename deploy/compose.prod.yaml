@@ -11,7 +11,9 @@
 services:
   gateway:
     environment:
+      UMBA_ENV: production
       UMBA_PUBLIC_URL: ${UMBA_PUBLIC_URL:?Set UMBA_PUBLIC_URL to the public HTTPS origin before using the prod profile}
+      UMBA_PROVIDER_ENCRYPTION_KEY: ${UMBA_PROVIDER_ENCRYPTION_KEY:?Set UMBA_PROVIDER_ENCRYPTION_KEY to a base64-encoded 32-byte key before using the prod profile}
     read_only: true
     tmpfs:
       - /tmp

@@ -252,6 +252,40 @@ describe("authorization code + token lifecycle", () => {
     ).toThrow("expired")
   })
 
+  test("rejects malformed PKCE verifiers, invalid callbacks, expired refresh tokens, and client mismatches", async () => {
+    const ctx = setup()
+    const flow = start(ctx.service)
+    const approval = await ctx.service.completeFlow(flow.state, COOKIE)
+    const code = new URL(approval.redirect).searchParams.get("code")!
+
+    for (const badVerifier of ["short", "x".repeat(129), "bad verifier with spaces and forbidden chars !!!!!!"]) {
+      expect(() =>
+        ctx.service.exchangeCode({
+          code,
+          codeVerifier: badVerifier,
+          clientId: "test-desktop",
+          redirectUri: "https://code.example.test/desktop-auth/callback",
+        }),
+      ).toThrow("Invalid PKCE code_verifier")
+    }
+    // Failed verifier attempts must not consume or leak the one-time code.
+    expect(ctx.service.pollFlow(flow.state)).toEqual({ status: "approved", code })
+    await expect(ctx.service.completeFlow("unknown-or-tampered-state", COOKIE)).rejects.toThrow("missing or expired")
+    expect(ctx.service.pollFlow("unknown-or-tampered-state")).toEqual({ status: "expired" })
+    expect(() => ctx.service.denyFlow("unknown-or-tampered-state")).toThrow("missing or expired")
+
+    const tokens = ctx.service.exchangeCode({
+      code,
+      codeVerifier: flow.codeVerifier,
+      clientId: "test-desktop",
+      redirectUri: "https://code.example.test/desktop-auth/callback",
+    })
+    await expect(ctx.service.refresh(tokens.refresh_token, "other-client")).rejects.toThrow("Unknown desktop client")
+    ctx.advance(3_600_001)
+    await expect(ctx.service.refresh(tokens.refresh_token, "test-desktop")).rejects.toThrow("expired or session revoked")
+    expect(ctx.service.authenticate(tokens.access_token)).toBeNull()
+  })
+
   test("approval requires a valid BackAI browser session", async () => {
     const { service } = setup()
     const flow = start(service)

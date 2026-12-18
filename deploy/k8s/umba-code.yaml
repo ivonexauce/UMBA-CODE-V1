@@ -8,8 +8,8 @@
 # Before applying:
 #   1. Build and push the gateway image, then update image below.
 #   2. Edit umba-code-config so UMBA_PUBLIC_URL is your HTTPS origin.
-#   3. Optionally create the secret referenced by the deployment for
-#      UMBA_PROVIDER_ENCRYPTION_KEY:
+#   3. Create the secret referenced by the deployment for
+#      UMBA_PROVIDER_ENCRYPTION_KEY (required because UMBA_ENV=production):
 #        kubectl -n umba-code create secret generic umba-code-secrets \
 #          --from-literal=UMBA_PROVIDER_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 #   4. kubectl create namespace umba-code
@@ -34,12 +34,14 @@ metadata:
     app.kubernetes.io/name: umba-code
     app.kubernetes.io/component: gateway
 data:
+  UMBA_ENV: "production"
   # Replace with the public HTTPS origin served by your ingress/reverse proxy.
   UMBA_PUBLIC_URL: "https://code.example.com"
   # Point these at BackAI services reachable from this namespace (or HTTPS URLs).
   BACKAI_RUNTIME_URL: "http://runtime:8080"
   BACKAI_CUSTOMER_APP_URL: "http://customer-app:3000"
   UMBA_DESKTOP_CLIENT_ID: "umba-code-desktop"
+  UMBA_TRUST_PROXY: "false"
   UMBA_DESKTOP_REDIRECT_URI: ""
   UMBA_MAX_PROMPT_CHARS: "100000"
   UMBA_ENGINE_UID_BASE: "20000"

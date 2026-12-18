@@ -372,7 +372,7 @@ fn result_entry(app: &App, view: StateView) -> Option<(Entry, Option<f64>, bool)
             let description = if view.error.as_deref() == Some(opencode_feature_updater::ISOLATED) {
                 msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).")
             } else {
-                msg("check.unavailable", "This build is updated outside UMBA CODE, for example by your package manager.")
+                msg("check.unavailable", "Automatic updates are disabled for this UMBA CODE build.")
             };
             (Entry::new(msg("action.unavailable", "Updates unavailable"), Some(description), false), Some(status_toast::DURATION), false)
         }

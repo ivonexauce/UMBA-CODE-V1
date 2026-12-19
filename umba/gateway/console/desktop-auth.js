@@ -189,7 +189,7 @@
     setText(
       "callback-message",
       ok
-        ? "Your BackAI account was verified. Return to the UMBA CODE desktop app to finish signing in. You can close this browser tab."
+        ? "Your UMBA Account was verified. Return to the UMBA CODE desktop app to finish signing in. You can close this browser tab."
         : "This callback is missing or does not match a pending desktop sign-in. Start sign-in again from the UMBA CODE desktop app.",
     )
   }

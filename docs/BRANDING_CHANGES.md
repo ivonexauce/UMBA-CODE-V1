@@ -89,6 +89,17 @@ User-visible names and copyright were updated in build, packaging, and installer
 - Desktop Rust user-visible strings: window/title fallbacks, settings title suffix, About website, Help/feedback/issue links (now pointing to `github.com/ivonexauce/UMBA-CODE-V1`), performance panel, connect screen brand label, keep-awake reason, CLI missing/restart errors, system uninstall text, MCP session/instruction text, and updater fallback copy.
 - The in-app Documentation link now points to `https://github.com/ivonexauce/UMBA-CODE-V1/tree/main/docs` and feedback links to the UMBA CODE repository issue templates.
 
+## UMBA Account naming
+
+User-facing account branding is **UMBA Account** (application **UMBA CODE**); **BackAI** remains the internal authentication/backend foundation.
+
+- `packages/desktop/plugins/umba-account/locales/en.json`: title remains `UMBA Account`, button `Sign in`; descriptions now read "Sign in to UMBA CODE with your UMBA Account through your system browser.", "Sign in with your UMBA Account to connect UMBA CODE on this device. Sign-in opens in your system browser.", and "Connected through your UMBA Account (tenant {{tenant}})."
+- `packages/desktop/plugins/umba-account/plugin.toml` and `init.js`: manifest description uses UMBA Account wording; `backai` search keywords removed from account settings/command search.
+- `umba/gateway/src/server.ts`, `umba/gateway/console/desktop-auth.js`, `umba/gateway/console/app.js`: gateway-hosted sign-in page, callback verification message, console auth footnote, provider/keys copy, and desktop-auth help text use UMBA Account wording. Help text points to Settings › UMBA Account.
+- `README.md`, `docs/DEPLOYMENT.md`, `docs/V1_BACKAI_AUTHENTICATION.md`, `docs/UMBA_CODE_V1_ARCHITECTURE.md`: current user-facing journey and navigation labels updated to UMBA Account.
+- Preserved intentionally (internal/backend technical identifiers): `umba/gateway/src/backai.ts`, `BackaiHttpError`, `backaiRuntimeUrl`/`backaiCustomerAppUrl`, `BACKAI_*` environment variables, `backai` provider/model ID and catalog display name, operator cookie prefixes, database/deployment/service names, and BackAI foundation/attribution references.
+- `umba/gateway/test/desktop-auth.test.ts` and `umba/tests/desktop-branding.test.ts` assert the UMBA Account copy and absence of user-facing BackAI account wording.
+
 ## Preserved upstream identifiers and known release risk
 
 - The `@opencode/*` package names, internal import specifiers, data/config directories (`opencode` config/schema identifiers, environment variable names like `OPENCODE_CONFIG_CONTENT`, `OPENCODE_RUNE_*`, `OPENCODE_UPDATE*`), protocol/schema fields, provider/model IDs, and internal CLI command/config names remain upstream-compatible for syncs and third-party plugins.

@@ -1206,7 +1206,7 @@ function renderAuth() {
       h(
         "div",
         { class: "auth-footnote" },
-        "Authentication, tenants, model access, usage metering, and entitlements are provided by the connected BackAI SaaS backend. UMBA CODE never stores your password.",
+        "Authentication, tenants, model access, usage metering, and entitlements are provided by the connected UMBA Account backend. UMBA CODE never stores your password.",
       ),
     ),
   )
@@ -1379,7 +1379,7 @@ function renderWelcome() {
           text:
             state.models.length > 0
               ? `Your plan exposes ${state.models.length} model${state.models.length === 1 ? "" : "s"} through the SaaS gateway. Every request is attributed to your tenant and metered.`
-              : "Models available to your tenant are loaded from the SaaS gateway. If none are listed, configure a provider key in the BackAI runtime.",
+              : "Models available to your tenant are loaded from the SaaS gateway. If none are listed, configure a provider key in the UMBA Account runtime.",
         }),
       ),
       h(
@@ -1974,7 +1974,7 @@ function renderProvidersTab() {
       ? h(
           "div",
           { class: "card" },
-          h("p", { text: "No providers configured yet. BackAI models are always available. Add a provider to use OpenAI-compatible, Anthropic, Google, or other model catalogs." }),
+          h("p", { text: "No providers configured yet. Built-in models are always available. Add a provider to use OpenAI-compatible, Anthropic, Google, or other model catalogs." }),
           h(
             "button",
             {
@@ -2288,7 +2288,7 @@ function renderKeysPanel() {
         { class: "modal-body" },
         h("div", {
           class: "muted",
-          text: "Issue tenant-scoped keys for scripts, CI, or direct BackAI API access. Keys are stored and enforced by the SaaS backend; the secret value is shown only once.",
+          text: "Issue tenant-scoped keys for scripts, CI, or direct UMBA Account API access. Keys are stored and enforced by the UMBA Account backend; the secret value is shown only once.",
         }),
         state.keysError ? h("div", { class: "error-box", text: state.keysError }) : null,
         value

@@ -180,7 +180,7 @@ For Kubernetes, back up the ReadWriteOnce PVC and the external BackAI database/s
 ## First-run journey (desktop-first)
 
 1. Launch the UMBA CODE desktop app (or open the retained console URL for the browser workflow).
-2. Desktop: Settings › Account → **Sign in** opens the system browser at `${UMBA_PUBLIC_URL}/desktop-auth/authorize?...` with PKCE S256 and state. Create an account or sign in there; the page is backed by BackAI customer-app Better Auth.
+2. Desktop: Settings › UMBA Account → **Sign in** opens the system browser at `${UMBA_PUBLIC_URL}/desktop-auth/authorize?...` with PKCE S256 and state. Create an account or sign in there; the page is backed by BackAI customer-app Better Auth.
 3. The browser redirects to `/desktop-auth/callback?code=...&state=...` showing "Account verified"; the desktop plugin polls, exchanges the one-time code with its PKCE verifier, stores access/refresh tokens in the OS credential store, and shows the signed-in account. Refresh/rotation, logout/revocation and error recovery are handled by the plugin.
 4. Continue normal desktop work (existing OpenCode sessions/agents/tools/editor/settings). Provider API keys are configured separately from account auth and stored encrypted in the gateway.
 

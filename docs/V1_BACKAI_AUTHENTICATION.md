@@ -24,14 +24,14 @@ Because no such endpoints exist, they were **not invented**. Instead, the gatewa
 | Component | Path | Responsibility |
 | --- | --- | --- |
 | Desktop account app half | `packages/desktop/plugins/umba-account/app.js` + `flow.js` + `auth.js` | One controller per app process; validates gateway URL, generates PKCE/state, opens system browser, polls, exchanges code, stores tokens in OS secure store (`Secrets`), refreshes/rotates, revokes and signs out. Publishes token-free snapshots over contract `umba-account`. |
-| Desktop account window half | `packages/desktop/plugins/umba-account/init.js` + `locales/en.json` | Settings › Account UI and `account` command. Renders status, account label, gateway field (editable only while signed out and not busy), Sign In / Cancel / Refresh / Sign Out / Retry actions, alerts/notices, security note. Never receives tokens. |
+| Desktop account window half | `packages/desktop/plugins/umba-account/init.js` + `locales/en.json` | Settings › UMBA Account UI and `account` command. Renders status, account label, gateway field (editable only while signed out and not busy), Sign In / Cancel / Refresh / Sign Out / Retry actions, alerts/notices, security note. Never receives tokens. |
 | Gateway broker | `umba/gateway/src/desktop-auth.ts`, routes in `server.ts`, tables in `db.ts`, config in `config.ts`, BackAI helpers in `backai.ts` | Validates requests, hosts branded sign-in/callback pages, verifies BackAI browser session on approval, stores hashes/encrypted values, issues opaque bearer tokens, rotates refresh tokens, handles logout/revoke/sweep. |
 | Gateway static/browser assets | `umba/gateway/console/{desktop-auth.css,desktop-auth.js}` | Branded sign-in/create-account page behavior (same-origin fetches, DOM text only) and callback verification display; strict CSP, no inline scripts. |
 | BackAI (external, pinned) | `.umba/backai` (local clone) | Better Auth user/session store in Postgres, `whoami`, sign-out, profiles. |
 
 ## End-to-end journey
 
-1. User opens **UMBA CODE Desktop** and chooses Settings › Account → **Sign in**.
+1. User opens **UMBA CODE Desktop** and chooses Settings › UMBA Account → **Sign in**.
 2. The account plugin validates the configured gateway URL (`http://localhost:8088` default; HTTPS origins and local-development loopback accepted, malformed/credentialed URLs rejected) and generates a high-entropy `state` (16–256 chars from `[A-Za-z0-9._~-]`) plus a PKCE code verifier (43–128 chars) and S256 challenge (`base64url(sha256(verifier))`). If secure storage is unavailable, sign-in refuses to start.
 3. The plugin opens the **system browser** at:
    `GET ${gateway}/desktop-auth/authorize?client_id=umba-code-desktop&redirect_uri=${gateway}/desktop-auth/callback&code_challenge=<S256>&code_challenge_method=S256&state=<state>`

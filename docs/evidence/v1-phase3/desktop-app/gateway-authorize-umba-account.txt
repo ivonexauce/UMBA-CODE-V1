@@ -1,0 +1,15 @@
+# Gateway-browser authorize page render (UMBA Account branding)
+# Date (UTC): 2026-12-19T19:06Z
+# Gateway: from source (bun run umba/gateway/src/server.ts) on 127.0.0.1:8899
+# Renderer: Google Chrome headless, 1280x900 -> gateway-authorize-umba-account.png
+# Request: GET /desktop-auth/authorize (200, valid client_id/redirect_uri/PKCE S256 challenge/state)
+# Browser used only for rendering; BackAI endpoints intentionally unreachable (no credentials used).
+
+Status: 200 OK
+CSP present: script-src 'self'; no inline scripts
+Rendered user-facing copy (served HTML):
+- Sign in to UMBA CODE
+- Sign in or create your UMBA Account in your system browser. After verification you return to the UMBA CODE desktop app.
+- Account sign-in is separate from AI model provider credentials. Model API keys are configured in UMBA CODE and are never sent to this page or to UMBA Account identity services.
+- Secured by UMBA Account · PKCE · state · OS keychain
+BackAI occurrences in served HTML: 0

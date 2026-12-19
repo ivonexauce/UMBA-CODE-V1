@@ -12,12 +12,12 @@ UMBA CODE Desktop (OpenCode Desktop / Rune — preserved upstream product)
   ├─ plugin: umba-account (contract 1.21, capabilities: network + secrets)
   │    ├─ app half: PKCE S256, state, system-browser handoff, polling,
   │    │           token exchange/refresh/logout, OS secure credential store
-  │    └─ window half: Settings › Account UI; never receives tokens
+  │    └─ window half: Settings › UMBA Account UI; never receives tokens
   └─ plugin: umba-lifecycle (contract 1.21, capability: process)
        ├─ app half: allow-listed Docker/Compose/Kubernetes/Helm argv plans
        └─ window half: previews, explanations, confirmation dialogs
                  │                                  │
-   system browser (BackAI account page)      gateway 127.0.0.1:8088 (HTTPS proxy in prod)
+   system browser (UMBA Account page)         gateway 127.0.0.1:8088 (HTTPS proxy in prod)
         │  GET /desktop-auth/authorize             │
         └─► gateway browser handoff ◄──────────────┘
               ├─ /api/auth/* ──► BackAI customer-app (Better Auth sign-up/in/session)
@@ -80,7 +80,7 @@ No custom agent orchestration, control plane, IDE framework, or second AI engine
 
 | Plugin | Path | Contract / capabilities | Purpose |
 | --- | --- | --- | --- |
-| `umba-account` | `packages/desktop/plugins/umba-account/` | contract `1.21`; capabilities `network`, `secrets`; `plugin.toml` | Settings › Account sign-in via system browser, PKCE/state polling, token exchange/refresh/revocation, OS secure credential store, token-free window snapshots. |
+| `umba-account` | `packages/desktop/plugins/umba-account/` | contract `1.21`; capabilities `network`, `secrets`; `plugin.toml` | Settings › UMBA Account sign-in via system browser, PKCE/state polling, token exchange/refresh/revocation, OS secure credential store, token-free window snapshots. |
 | `umba-lifecycle` | `packages/desktop/plugins/umba-lifecycle/` | contract `1.21`; capability `process`; `plugin.toml` | Optional Settings › Lifecycle page with allow-listed Docker/Compose and Kubernetes/Helm actions, previews/explanations, explicit confirmation, typed `production` for prod-sensitive targets, credential-free manifest/values generation. |
 
 Both plugins are hot-reloadable CommonJS JavaScript under `packages/desktop/plugins/`, split into an app-half controller and a window-half UI. The pure planner modules (`docker.js`, `k8s.js`, `guard.js`, `auth.js`) contain no Electron/OS bindings and are exercised by Bun tests under `umba/tests` (desktop policy in `packages/desktop/AGENTS.md` prohibits automated Rust tests there).
@@ -122,7 +122,7 @@ The console never receives `engine_key` or `engine_password`; provider secrets a
 
 ## Request flows
 
-1. **Desktop account sign-in**: Settings › Account → Sign in opens the system browser at `/desktop-auth/authorize?...`; Better Auth sign-up/sign-in happens through the gateway proxy to BackAI customer-app; the plugin polls, exchanges PKCE, and stores tokens in `Secrets` (see broker section above).
+1. **Desktop account sign-in**: Settings › UMBA Account → Sign in opens the system browser at `/desktop-auth/authorize?...`; Better Auth sign-up/sign-in happens through the gateway proxy to BackAI customer-app; the plugin polls, exchanges PKCE, and stores tokens in `Secrets` (see broker section above).
 2. **Console sign-up / sign-in**: console posts to `/api/auth/sign-up/email` or `/api/auth/sign-in/email`; gateway proxies `/api/auth/*` to BackAI customer-app and relays `Set-Cookie`.
 3. **Session bootstrap**: `GET /api/umba/me` → gateway resolves identity from cookie or desktop bearer, strips operator cookies, calls BackAI `whoami`, returns tenant/user IDs and entitlements. `GET /api/umba/models` returns BackAI's model list and the picked default. `GET /api/umba/workspaces` auto-provisions a `Default workspace` for a tenant with none, minting a BackAI tenant key for the engine.
 4. **Project creation**: `POST /api/umba/workspaces/:ws/projects` creates the DB row and `git init`s the project directory with a README and initial commit.

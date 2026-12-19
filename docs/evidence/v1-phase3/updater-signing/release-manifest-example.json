@@ -1,0 +1,13 @@
+{
+  "schema": "umba-update-manifest/v1",
+  "version": "0.0.0-phase3",
+  "channel": "stable",
+  "platform": "darwin-arm64",
+  "artifact": "UMBA-CODE-Rune-0.0.0-phase3-darwin-arm64.dmg",
+  "artifact_sha256": "placeholder-sha256",
+  "artifact_size": 0,
+  "min_version": "0.0.0",
+  "mandatory": false,
+  "published_at": "2026-12-18T00:00:00Z",
+  "signature": "jKIVhIRAdqvTxXbjP++i0r0+NcO1wMs3PkY24/QvJdWMznoKBjfAy97l2H9D/q2k6nOWkWwU+PY98g5vRg9LCg=="
+}

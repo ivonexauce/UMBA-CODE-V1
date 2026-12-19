@@ -368,7 +368,8 @@ describe("gateway desktop-auth HTTP surface", () => {
     expect(ok.headers.get("content-security-policy")).toContain("script-src 'self'")
     const html = await ok.text()
     expect(html).toContain("UMBA CODE")
-    expect(html).toContain("BackAI")
+    expect(html).toContain("UMBA Account")
+    expect(html).not.toContain("BackAI")
     expect(html).toContain(`data-state="${authState}"`)
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/i)
 

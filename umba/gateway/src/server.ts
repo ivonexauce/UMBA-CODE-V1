@@ -153,7 +153,7 @@ ${brandHeader}
 <section class="card" aria-labelledby="auth-heading">
 <p class="kicker">UMBA CODE Desktop</p>
 <h2 id="auth-heading">Sign in to UMBA CODE</h2>
-<p class="lede">Sign in or create your BackAI account in your system browser. After verification you return to the UMBA CODE desktop app.</p>
+<p class="lede">Sign in or create your UMBA Account in your system browser. After verification you return to the UMBA CODE desktop app.</p>
 <div id="auth-continue-box" class="continue-box" hidden>
 <p id="auth-continue-text"></p>
 <button id="auth-continue" class="secondary" type="button">Continue to UMBA CODE</button>
@@ -170,9 +170,9 @@ ${brandHeader}
 </form>
 <p id="auth-error" class="error" role="alert"></p>
 <p id="auth-status" class="status" role="status"></p>
-<p class="fineprint">Account sign-in is separate from AI model provider credentials. Model API keys are configured in UMBA CODE and are never sent to this page or to BackAI identity services.</p>
+<p class="fineprint">Account sign-in is separate from AI model provider credentials. Model API keys are configured in UMBA CODE and are never sent to this page or to UMBA Account identity services.</p>
 </section>
-<footer class="meta"><span>Secured by BackAI identity</span><span>PKCE · state · OS keychain</span></footer>
+<footer class="meta"><span>Secured by UMBA Account</span><span>PKCE · state · OS keychain</span></footer>
 </main>
 <script src="/assets/desktop-auth.js" defer></script>
 </body>
@@ -199,7 +199,7 @@ ${brandHeader}
 <p class="kicker">Desktop sign-in callback</p>
 <h2 id="callback-title">Account verified</h2>
 <p id="callback-message" class="lede">Return to the UMBA CODE desktop app to finish signing in. You can close this browser tab.</p>
-<p class="fineprint">Closing this page does not sign you out. Manage your session from the UMBA CODE desktop app under Settings › Account.</p>
+<p class="fineprint">Closing this page does not sign you out. Manage your session from the UMBA CODE desktop app under Settings › UMBA Account.</p>
 </section>
 </main>
 <script src="/assets/desktop-auth.js" defer></script>
@@ -226,7 +226,7 @@ ${brandHeader}
 <p class="kicker">UMBA CODE Desktop</p>
 <h2>Sign-in request could not be started</h2>
 <p class="lede">${escapeHtml(message)}</p>
-<p class="fineprint">Start sign-in again from the UMBA CODE desktop app under Settings › Account. This browser tab can be closed.</p>
+<p class="fineprint">Start sign-in again from the UMBA CODE desktop app under Settings › UMBA Account. This browser tab can be closed.</p>
 </section>
 </main>
 </body>

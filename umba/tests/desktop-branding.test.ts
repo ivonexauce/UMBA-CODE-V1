@@ -197,7 +197,7 @@ describe("UMBA CODE product palette and metadata", () => {
     expect(rune["rune.home.noServer.title"]).toBe("No UMBA CODE server found")
     expect(official["settings.about.description"]).toBe("UMBA CODE, the AI-powered software development environment")
     expect(official["settings.about.copyright"]).toBe("© UMBA Consulting Engineers")
-    expect(official["settings.about.website"]).toBe("github.com/ivonexauce/UMBA-CODE-V1")
+    expect(official["settings.about.website"]).toBe("github.com/anomalyco/opencode")
     expect(official["settings.about.trademark"]).toContain("UMBA CODE is an independent distribution")
     expect(official["plugin.updater.action.download"]).toBe("Download UMBA CODE")
     expect(official["plugin.updater.check.unavailable"]).toContain("UMBA CODE")
@@ -357,7 +357,7 @@ describe("UMBA CODE product palette and metadata", () => {
       ["packages/desktop/apps/desktop/src/surfaces/updater_progress.rs", "UMBA CODE"],
       ["packages/desktop/apps/desktop/src/session/pages/mod.rs", "UMBA CODE"],
       ["packages/desktop/features/updater/src/lib.rs", "UMBA CODE"],
-      ["packages/desktop/features/settings/src/pages/about.rs", "UMBA-CODE-V1"],
+      ["packages/desktop/features/settings/src/pages/about.rs", "anomalyco/opencode"],
       ["packages/desktop/features/settings/src/pages/general.rs", "UMBA-CODE-V1"],
       ["packages/desktop/features/settings/src/pages/console_link.rs", "UMBA-CODE-V1"],
       ["packages/desktop/features/settings/src/pages/appearance.rs", "UMBA-CODE-V1"],
@@ -374,7 +374,7 @@ describe("UMBA CODE product palette and metadata", () => {
     expect(appMenu).toContain("https://github.com/ivonexauce/UMBA-CODE-V1/issues/new?template=bug-report.yml")
     expect(appMenu).not.toContain("anomalyco/opencode")
     const about = await read("packages/desktop/features/settings/src/pages/about.rs")
-    expect(about).toContain("https://github.com/ivonexauce/UMBA-CODE-V1")
+    expect(about).toContain("https://github.com/anomalyco/opencode")
 
     const updaterConfig = await read("packages/desktop/features/updater/src/config.rs")
     expect(updaterConfig).not.toContain("DEFAULT_SERVICE_URL")
@@ -389,5 +389,42 @@ describe("UMBA CODE product palette and metadata", () => {
     const brandingDoc = await read("docs/BRANDING_CHANGES.md")
     expect(brandingDoc).toContain("UMBA_UPDATE_FEED_URL")
     expect(brandingDoc).toContain("release blocker")
+  })
+
+  test("account surfaces use UMBA Account branding without user-facing BackAI account wording", async () => {
+    const locale = await readJson<Record<string, string>>("packages/desktop/plugins/umba-account/locales/en.json")
+    expect(locale.title).toBe("UMBA Account")
+    expect(locale.description).toBe("Sign in to UMBA CODE with your UMBA Account through your system browser.")
+    expect(locale["signedOut.description"]).toBe(
+      "Sign in with your UMBA Account to connect UMBA CODE on this device. Sign-in opens in your system browser.",
+    )
+    expect(locale["signedIn.description"]).toBe("Connected through your UMBA Account (tenant {{tenant}}).")
+    expect(locale["action.signIn"]).toBe("Sign in")
+    expect(Object.values(locale).join("\n")).not.toContain("BackAI")
+
+    const manifest = await read("packages/desktop/plugins/umba-account/plugin.toml")
+    expect(manifest).toContain('name = "UMBA Account"')
+    expect(manifest).toContain("UMBA Account through the system browser")
+    expect(manifest).not.toMatch(/backai/i)
+    expect(await read("packages/desktop/plugins/umba-account/init.js")).not.toMatch(/backai/i)
+
+    const gatewayServer = await read("umba/gateway/src/server.ts")
+    expect(gatewayServer).toContain("Sign in or create your UMBA Account in your system browser.")
+    expect(gatewayServer).toContain("UMBA Account identity services")
+    expect(gatewayServer).toContain("Secured by UMBA Account")
+    expect(gatewayServer).not.toContain("BackAI account")
+    expect(gatewayServer).not.toContain("BackAI identity")
+    expect(gatewayServer).toContain("backaiRuntimeUrl")
+
+    const authJs = await read("umba/gateway/console/desktop-auth.js")
+    expect(authJs).toContain("Your UMBA Account was verified.")
+    expect(authJs).not.toContain("Your BackAI account")
+
+    const consoleApp = await read("umba/gateway/console/app.js")
+    expect(consoleApp).toContain("provided by the connected UMBA Account backend")
+    expect(consoleApp).toContain("direct UMBA Account API access")
+    expect(consoleApp).not.toContain("BackAI account")
+    expect(consoleApp).not.toContain("BackAI models")
+    expect(consoleApp).not.toContain("direct BackAI API access")
   })
 })

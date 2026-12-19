@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center">AI-powered software development environment by UMBA Consulting Engineers — a desktop-first native product built on the open-source OpenCode desktop/engine, with BackAI-backed accounts and optional Docker/Kubernetes lifecycle assistance.</p>
+<p align="center">AI-powered software development environment by UMBA Consulting Engineers — a desktop-first native product built on the open-source OpenCode desktop/engine, with UMBA Account sign-in backed by the open-source BackAI foundation and optional Docker/Kubernetes lifecycle assistance.</p>
 
 > **UMBA CODE V1** minimally rebrands and integrates the official OpenCode v2.6.1 (**UMBA CODE Desktop**, Rune) with the open-source **BackAI** foundation for account registration, authentication/identity and session lifecycle. UMBA CODE is an independent distribution and is **not affiliated with or endorsed by the OpenCode team**. BackAI is currently Beta/pre-alpha; see [`docs/V1_RELEASE_READINESS.md`](docs/V1_RELEASE_READINESS.md) for release blockers.
 
@@ -14,10 +14,10 @@
 
 | Area | Description |
 | --- | --- |
-| **UMBA CODE Desktop** (`packages/desktop`) | The primary product interface: upstream OpenCode Desktop (Rune native app + WebGPU web workspace), minimally rebranded with the UMBA navy/cream/gold identity. Existing sessions, agents, tools, terminal, editor, settings and features are preserved. Two optional plugins add UMBA capabilities: `umba-account` (BackAI account sign-in/session) and `umba-lifecycle` (Docker/Kubernetes assistance). |
+| **UMBA CODE Desktop** (`packages/desktop`) | The primary product interface: upstream OpenCode Desktop (Rune native app + WebGPU web workspace), minimally rebranded with the UMBA navy/cream/gold identity. Existing sessions, agents, tools, terminal, editor, settings and features are preserved. Two optional plugins add UMBA capabilities: `umba-account` (UMBA Account sign-in/session) and `umba-lifecycle` (Docker/Kubernetes assistance). |
 | **UMBA engine** | The upstream OpenCode v2.6.1 CLI/TUI/server/core/SDK (minimally rebranded for UMBA CODE, command `umba`); coding-agent functionality is unchanged. |
 | **UMBA Gateway** (`umba/gateway`) | Bun control plane: verifies identity against BackAI, enforces tenant/workspace/project/session ownership and model authorization, keeps a small SQLite registry, spawns one isolated workspace engine per workspace, serves the console and desktop-auth browser handoff pages, and proxies the engine API. |
-| **Desktop authentication** | BackAI (Better Auth) accounts through a system-browser handoff hosted by the gateway (`/desktop-auth/*`, `/api/desktop-auth/*`) with PKCE S256, state, one-time code and OS secure credential storage in the desktop plugin. BackAI provides no native OAuth/PKCE server, so the gateway implements the smallest compatibility adapter. Provider API keys remain separate and never use this identity flow. |
+| **Desktop authentication** | UMBA Account sign-in (BackAI Better Auth) through a system-browser handoff hosted by the gateway (`/desktop-auth/*`, `/api/desktop-auth/*`) with PKCE S256, state, one-time code and OS secure credential storage in the desktop plugin. BackAI provides no native OAuth/PKCE server, so the gateway implements the smallest compatibility adapter. Provider API keys remain separate and never use this identity flow. |
 | **UMBA Console** | Retained self-hosted web console (vanilla ES module, strict CSP): account sign-in/create, workspaces/projects, sessions with streaming messages/tool calls/permissions, authorized model picker, read-only file preview + edit/save, Git status/diff, API keys, account/entitlements, provider management. Not the primary product UI. |
 | **SaaS foundation (external)** | [BackAI](https://github.com/Agent-Field/BackAI) pinned at `eca3e4f3…` (Apache-2.0): Postgres + runtime + customer-app for Better Auth accounts, tenants, API keys, model catalog, LLM gateway with usage attribution, entitlements. Cloned into gitignored `.umba/backai`, not vendored here. |
 | **Deployment** (`deploy/`, `umba/scripts/`) | Docker Compose overlay for the minimal BackAI stack + gateway image with the compiled Linux engine binary, optional `dev` and `prod` profiles (`umba/scripts/deploy.sh`), hardened production overlay, Kubernetes manifest and Helm chart (advanced option), plus fetch/deploy/end-to-end scripts. |
@@ -61,8 +61,8 @@ The default LLM adapter is `remote` (`AF_STACK_LLM_GATEWAY_ADAPTER=remote`), for
 ## Desktop-first first-run journey
 
 1. Build/download and launch **UMBA CODE Desktop** (OpenCode Desktop build in `packages/desktop`; native packaging is not verified on the development host — see release readiness).
-2. In the desktop app open Settings › Account and choose **Sign in**.
-3. The system browser opens the gateway-hosted UMBA CODE sign-in/create-account page backed by BackAI; register or sign in, then return via the gateway callback (`/desktop-auth/callback?code=...&state=...`).
+2. In the desktop app open Settings › UMBA Account and choose **Sign in**.
+3. The system browser opens the gateway-hosted UMBA Account sign-in/create-account page backed by BackAI; register or sign in, then return via the gateway callback (`/desktop-auth/callback?code=...&state=...`).
 4. The desktop plugin polls for approval, validates PKCE/state, exchanges the one-time code with its verifier, stores the access/refresh tokens in the OS secure credential store (`Secrets`), and displays the signed-in account. Refresh rotation, logout/revocation and network-error recovery are handled by the plugin.
 5. Continue normal desktop work with the preserved OpenCode experience. Provider API keys are configured separately from account auth.
 

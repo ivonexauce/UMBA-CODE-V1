@@ -363,7 +363,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 id: "settings-umba-account",
                 title: I18n.T("title"),
                 description: I18n.T("signedOut.description"),
-                keywords: "umba account sign in login logout backai authentication session",
+                keywords: "umba account sign in login logout authentication session",
             },
             {
                 id: "settings-umba-account-session",
@@ -385,7 +385,7 @@ module.exports = plugin.defineWindow((ctx) => {
         id: "account",
         title: I18n.T("command.title"),
         description: I18n.T("command.description"),
-        keywords: "umba account sign in login logout backai session",
+        keywords: "umba account sign in login logout session",
         group: I18n.T("command.group"),
         run: () => {
             Layout.OpenSettings("umba-account");

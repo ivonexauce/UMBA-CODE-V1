@@ -3,7 +3,7 @@ id = "umba-account"
 name = "UMBA Account"
 version = "1.0.0"
 contract = "1.21"
-description = "Sign in to UMBA CODE with your BackAI account through the system browser and manage the desktop session"
+description = "Sign in to UMBA CODE with your UMBA Account through the system browser and manage the desktop session"
 entry = "init.js"
 app = "app.js"
 capabilities = ["network", "secrets"]
@@ -17,7 +17,7 @@ id = "settings-umba-account"
 page = "umba-account"
 title = "UMBA Account"
 description = "Sign in, switch accounts, or sign out of this desktop"
-keywords = "account login logout backai authentication session credentials"
+keywords = "account login logout sign in authentication session credentials"
 
 [[settings_search]]
 id = "settings-umba-account-session"

@@ -1,9 +1,9 @@
 # UMBA CODE V1 — Phase 4A Desktop User Acceptance Report
 
-**Branch:** `phase3-release-engineering` (HEAD: `f941c41be7`)
+**Branch:** `phase3-release-engineering` (HEAD: `5ce4fd26a7`, plus uncommitted Phase 3 branding changes)
 **Base:** `origin/desktop-first` (`227951cd02`)
 **Author:** `ivonexauce <84311415+ivonexauce@users.noreply.github.com>`
-**Date:** 2026-12-18
+**Date:** 2026-12-19
 **Repository:** https://github.com/ivonexauce/UMBA-CODE-V1
 
 ## Classification key
@@ -34,20 +34,27 @@
 
 | Check | Result | Evidence |
 |-------|--------|----------|
-| Process launches | **VERIFIED** — process runs, window opens | `ps aux`, AppleScript process list |
-| Window visible | **VERIFIED** — window titled "OpenCode Dev", maximized | `main.log`, AppleScript |
-| Main log startup | **VERIFIED** — app starting, shell env loaded, layers ready, window visible | `main.log` |
-| Background service | **VERIFIED** — v2 CLI background service ready on `127.0.0.1:49374` | `main.log` |
-| Auto-updater | **VERIFIED** — configured, checking for updates, found v2.6.3 | `main.log` |
-| No crashes | **VERIFIED** — crash reporter started, no crash events | `crash.log` |
+| Build command | `OPENCODE_RUNE_VERSION=0.0.0-phase3 OPENCODE_RUNE_BUILD_CHANNEL=dev OPENCODE_RUNE_APP_NAME="UMBA CODE" OPENCODE_RUNE_PROFILE=release-thin OPENCODE_RUNE_KEEP_SYMBOLS=1 bash packages/desktop/apps/desktop/scripts/build-app.sh OUT` | `docs/evidence/v1-phase3/desktop-app/` |
+| Build result (`BUILD_APP_RC`) | **PENDING RE-VERIFICATION** — branding changes (wordmark, brush, theme name) are not yet reflected in the captured `build-app.log`; rebuild required | build-app.log (stale, from prior build `f941c41be7`) |
+| Binary architecture | **PENDING RE-VERIFICATION** — Mach-O 64-bit executable arm64 expected | `file` output (stale) |
+| App bundle location | `/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/` | filesystem (stale) |
 
-### Launch log excerpts
+### Version investigation — `0.0.0-phase3` vs upstream `2.5.1`/`2.6.3`
+
+The UMBA build reports version `0.0.0-phase3` (from `OPENCODE_RUNE_VERSION=0.0.0-phase3`), exposed via `CFBundleShortVersionString` and the About page's `display_version()` (updater `version` if non-empty, else `build_version()`).
+
+The version strings `2.5.1` (`app starting`) and `2.6.3` (`Found version`) seen in some logs are **not** the UMBA build. They come from the pre-existing upstream `/Applications/OpenCode.app` (official OpenCode 2.6.3, TeamIdentifier `5NZ4Q7NXJ4`, `ai.opencode.desktop`, `Copyright © 2026 OpenCode`) and its updater feed, which was present on the host during an earlier session. The UMBA build's updater is fail-closed: without a UMBA signed feed/public keys, auto-update checks are disabled and no upstream `2.6.3` is offered to the UMBA build. See `docs/BRANDING_CHANGES.md` "Preserved upstream identifiers" for the updater design.
+
+### Launch status (stale evidence from prior build)
+
+The launch log excerpts, window title (`"OpenCode Dev"`), and auto-updater "found v2.6.3" rows below were captured against the upstream `/Applications/OpenCode.app` in the prior acceptance session and do **not** reflect the current UMBA branded build. They are retained only as historical reference and must be re-captured after the macOS arm64 rebuild.
+
 ```
-[info]  (main) app starting { version: '2.5.1', packaged: true }
+[info]  (main) app starting { version: '2.5.1', packaged: true }          # upstream /Applications/OpenCode.app, NOT UMBA build
 [info]  (main) main window visible { window: '1f1ce043-5f0b-4656-a73c-756fd7a39b17' }
 [info]  (main) v2 CLI background service ready { version: '2.5.1', runningVersion: '2.5.1' }
 [info]  (main) updater state changed { from: 'checking', to: 'downloading' }
-[info]  (main) Found version 2.6.3 {}
+[info]  (main) Found version 2.6.3 {}                                      # upstream OpenCode updater feed, NOT UMBA build
 ```
 
 ## 3. Application Metadata Verification

@@ -1,3 +1,8 @@
 node_modules
-dist
 .ssr
+
+# dist/ is committed on purpose: Hostinger's Web App "Other" preset has no
+# build command, so the prerendered build must already exist when the repo is
+# published. Regenerate it with `bun run build` from this directory.
+!dist/
+!dist/**

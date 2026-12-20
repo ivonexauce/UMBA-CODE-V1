@@ -20,12 +20,17 @@ const GATEWAY_ORIGIN = parseGatewayOrigin(process.env.UMBA_GATEWAY_ORIGIN)
 const PROXY_TIMEOUT_MS = 30_000
 const MAX_PROXY_BODY = 4 * 1024 * 1024
 
-// Ensure the prerendered build exists before starting the server. Hostinger
-// runs `node server.mjs` directly (not `bun start`), so the build step must be
-// triggered here when `dist/` is missing (e.g. after a fresh deploy).
+// Ensure the prerendered build exists before starting the server. The committed
+// dist/ normally covers this; if it is missing (e.g. a clean checkout without
+// build output), run the project's own build once from this directory.
 if (!existsSync(join(DIST_DIR, "index.html"))) {
   console.log("[umba-website] No build found at", DIST_DIR, ". Running 'bun run build'...")
-  execFileSync("bun", ["--cwd", __dirname, "run", "build"], { stdio: "inherit" })
+  try {
+    execFileSync("bun", ["run", "build"], { stdio: "inherit", cwd: __dirname })
+  } catch (error) {
+    console.error("[umba-website] Build failed:", error && error.message ? error.message : error)
+    console.error("[umba-website] cwd:", process.cwd(), "dirname:", __dirname)
+  }
 }
 
 const MIME_TYPES = {

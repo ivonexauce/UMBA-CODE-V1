@@ -54,6 +54,12 @@ const MAX_AUTH_BODY_BYTES = 1 << 20
 
 async function proxyAuth(req: Request, url: URL, clientAddress?: string): Promise<Response> {
   const origin = req.headers.get("origin")
+  const mutation = req.method !== "GET" && req.method !== "HEAD"
+  // Cookie-authenticated state changes require the exact public origin. Reject a missing Origin too,
+  // so a cross-site form post or stripped header cannot mutate the authenticated BackAI session.
+  if (mutation && origin !== config.publicUrl) {
+    return errorResponse(403, "ORIGIN_NOT_ALLOWED", "Request origin is not allowed")
+  }
   if (origin && origin !== config.publicUrl) {
     return errorResponse(403, "ORIGIN_NOT_ALLOWED", "Request origin is not allowed")
   }
@@ -273,14 +279,16 @@ function requireSameOrigin(req: Request) {
   }
 }
 
-async function resolveIdentity(req: Request): Promise<{ identity: Identity; cookie: string } | Response> {
+async function resolveIdentity(
+  req: Request,
+): Promise<{ identity: Identity; cookie: string; auth: "bearer" | "cookie" } | Response> {
   const authorization = req.headers.get("authorization")
   if (authorization !== null) {
     const bearer = bearerToken(req)
     if (!bearer) return errorResponse(401, "INVALID_TOKEN", "Authorization header must be a Bearer token")
     const auth = desktopAuth.authenticate(bearer)
     if (!auth) return errorResponse(401, "INVALID_TOKEN", "Desktop session is invalid or expired")
-    return { identity: auth.identity, cookie: auth.cookie }
+    return { identity: auth.identity, cookie: auth.cookie, auth: "bearer" }
   }
   const rawCookie = req.headers.get("cookie") ?? ""
   const cookie = sanitizeCookie(rawCookie)
@@ -296,7 +304,7 @@ async function resolveIdentity(req: Request): Promise<{ identity: Identity; cook
     return errorResponse(503, "SAAS_UNAVAILABLE", "The SaaS backend is unavailable")
   }
   if (!identity) return errorResponse(401, "UNAUTHENTICATED", "Sign in to UMBA CODE")
-  return { identity, cookie }
+  return { identity, cookie, auth: "cookie" }
 }
 
 function desktopAuthError(error: unknown, context: string): Response {
@@ -463,7 +471,7 @@ async function handle(req: Request, clientAddress?: string): Promise<Response> {
   if (pathname.startsWith("/api/umba/")) {
     const resolved = await resolveIdentity(req)
     if (resolved instanceof Response) return resolved
-    return handleUmbaApi(req, url, resolved.identity, resolved.cookie)
+    return handleUmbaApi(req, url, resolved.identity, resolved.cookie, resolved.auth)
   }
 
   if (req.method === "GET" || req.method === "HEAD") {

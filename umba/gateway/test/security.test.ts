@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { randomBytes } from "node:crypto"
 import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { db, nextWorkspaceSlot } from "../src/db"
+import { db, getWorkspace, insertWorkspace, migrateWorkspaceSecrets, nextWorkspaceSlot } from "../src/db"
 import { buildConfig, config, isValidEncryptionKey, validateConfig } from "../src/config"
 import { decryptSecret, encryptSecret, resetEncryptionKeyCache } from "../src/crypto"
 import { sha256Hex } from "../src/desktop-auth"
@@ -93,6 +93,66 @@ describe("secret encryption at rest", () => {
     expect(() => decryptSecret("short")).toThrow("too short")
   })
 
+  test("workspace engine credentials are encrypted at rest and legacy rows migrate", () => {
+    const tenant = `tenant-secret-${randomBytes(4).toString("hex")}`
+    const id = `ws_secret_${randomBytes(6).toString("hex")}`
+    const legacyId = `ws_legacy_${randomBytes(6).toString("hex")}`
+    const legacyPassId = `ws_legacy_pass_${randomBytes(6).toString("hex")}`
+    try {
+      insertWorkspace({
+        id,
+        tenant_id: tenant,
+        name: "Encrypted",
+        created_at: Date.now(),
+        slot: nextWorkspaceSlot(),
+        engine_key: "sk-engine-plaintext-secret",
+        engine_password: "engine-basic-password",
+      })
+      const raw = db
+        .query<{ engine_key: string; engine_password: string }, [string]>(
+          "SELECT engine_key, engine_password FROM workspaces WHERE id = ?",
+        )
+        .get(id)!
+      expect(raw.engine_key.startsWith("enc:v1:")).toBe(true)
+      expect(raw.engine_key).not.toContain("plaintext-secret")
+      expect(raw.engine_password.startsWith("enc:v1:")).toBe(true)
+      expect(raw.engine_password).not.toContain("engine-basic-password")
+      const opened = getWorkspace(tenant, id)!
+      expect(opened.engine_key).toBe("sk-engine-plaintext-secret")
+      expect(opened.engine_password).toBe("engine-basic-password")
+
+      db.query(
+        "INSERT INTO workspaces (id, tenant_id, name, created_at, slot, engine_key, engine_password) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      ).run(legacyId, tenant, "Legacy", Date.now(), nextWorkspaceSlot(), "legacy-engine-key", "legacy-password")
+      db.query(
+        "INSERT INTO workspaces (id, tenant_id, name, created_at, slot, engine_key, engine_password) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      ).run(legacyPassId, tenant, "Legacy pass", Date.now(), nextWorkspaceSlot(), "", "legacy-only-password")
+      expect(migrateWorkspaceSecrets()).toBeGreaterThanOrEqual(2)
+      const migrated = db
+        .query<{ engine_key: string; engine_password: string }, [string]>(
+          "SELECT engine_key, engine_password FROM workspaces WHERE id = ?",
+        )
+        .get(legacyId)!
+      expect(migrated.engine_key.startsWith("enc:v1:")).toBe(true)
+      expect(migrated.engine_key).not.toContain("legacy-engine-key")
+      expect(migrated.engine_password.startsWith("enc:v1:")).toBe(true)
+      expect(getWorkspace(tenant, legacyId)).toMatchObject({
+        engine_key: "legacy-engine-key",
+        engine_password: "legacy-password",
+      })
+      const migratedPass = db
+        .query<{ engine_key: string; engine_password: string }, [string]>(
+          "SELECT engine_key, engine_password FROM workspaces WHERE id = ?",
+        )
+        .get(legacyPassId)!
+      expect(migratedPass.engine_key).toBe("")
+      expect(migratedPass.engine_password.startsWith("enc:v1:")).toBe(true)
+      expect(migrateWorkspaceSecrets()).toBe(0)
+    } finally {
+      db.query("DELETE FROM workspaces WHERE tenant_id = ?").run(tenant)
+    }
+  })
+
   test("uses the configured key and fails closed with a different key or in production without one", () => {
     const previousKey = config.providerEncryptionKey
     const previousProduction = config.isProduction
@@ -181,6 +241,66 @@ describe("gateway authentication hardening", () => {
     } finally {
       db.query("DELETE FROM workspaces WHERE id = ?").run(workspaceId)
       db.query("DELETE FROM desktop_auth_sessions WHERE id = ?").run(sessionId)
+    }
+  })
+
+  test("cookie-authenticated mutations require the exact public origin", async () => {
+    const runtime = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(req) {
+        const path = new URL(req.url).pathname
+        if (path === "/api/v1/auth/whoami") {
+          return Response.json({ authenticated: true, tenant_id: "tenant-csrf", user_id: "user-csrf" })
+        }
+        if (path === "/api/v1/me/keys" && req.method === "POST") {
+          return Response.json({ value: "sk-mock-workspace-key" })
+        }
+        return Response.json({ error: "not found" }, { status: 404 })
+      },
+    })
+    const previous = config.backaiRuntimeUrl
+    config.backaiRuntimeUrl = `http://127.0.0.1:${runtime.port}`
+    const tenant = "tenant-csrf"
+    db.query("DELETE FROM workspaces WHERE tenant_id = ?").run(tenant)
+    try {
+      const cookie = "better-auth.session_token=valid-cookie"
+      const create = (headers: Record<string, string>) =>
+        handle(
+          new Request("http://localhost:8088/api/umba/workspaces", {
+            method: "POST",
+            headers: { cookie, "content-type": "application/json", ...headers },
+            body: JSON.stringify({ name: "CSRF Test" }),
+          }),
+        )
+
+      const missing = await create({})
+      expect(missing.status).toBe(403)
+      expect((await missing.json()).error.code).toBe("ORIGIN_NOT_ALLOWED")
+
+      const cross = await create({ origin: "https://evil.example" })
+      expect(cross.status).toBe(403)
+      expect((await cross.json()).error.code).toBe("ORIGIN_NOT_ALLOWED")
+
+      const same = await create({ origin: "http://localhost:8088" })
+      expect(same.status).toBe(201)
+      const body = await same.json()
+      expect(body.workspace.name).toBe("CSRF Test")
+      expect(JSON.stringify(body)).not.toContain("sk-mock-workspace-key")
+      const workspaceId = body.workspace.id as string
+      const raw = db
+        .query<{ engine_key: string }, [string]>("SELECT engine_key FROM workspaces WHERE id = ?")
+        .get(workspaceId)!
+      expect(raw.engine_key.startsWith("enc:v1:")).toBe(true)
+      expect(raw.engine_key).not.toContain("sk-mock-workspace-key")
+
+      const read = await handle(new Request("http://localhost:8088/api/umba/workspaces", { headers: { cookie } }))
+      expect(read.status).toBe(200)
+      expect(JSON.stringify(await read.json())).not.toContain("sk-mock-workspace-key")
+    } finally {
+      config.backaiRuntimeUrl = previous
+      runtime.stop(true)
+      db.query("DELETE FROM workspaces WHERE tenant_id = ?").run(tenant)
     }
   })
 
@@ -320,6 +440,17 @@ describe("gateway auth proxy hardening", () => {
       expect(capturedHeaders!["origin"]).toBe("http://localhost:8088")
 
       capturedHeaders = null
+      const missingOrigin = await handle(
+        new Request("http://localhost:8088/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        }),
+      )
+      expect(missingOrigin.status).toBe(403)
+      expect((await missingOrigin.json()).error.code).toBe("ORIGIN_NOT_ALLOWED")
+      expect(capturedHeaders).toBeNull()
+
       const crossOrigin = await handle(
         new Request("http://localhost:8088/api/auth/sign-in/email", {
           method: "POST",

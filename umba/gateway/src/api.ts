@@ -838,7 +838,16 @@ export async function handleUmbaApi(
   url: URL,
   identity: Identity,
   cookie: string,
+  auth: "bearer" | "cookie",
 ): Promise<Response> {
+  // Cookie-authenticated mutations need an explicit same-origin header; bearer clients are not
+  // ambient browser credentials and are not subject to CSRF.
+  if (auth === "cookie" && req.method !== "GET" && req.method !== "HEAD") {
+    const origin = req.headers.get("origin")
+    if (origin !== config.publicUrl) {
+      return errorResponse(403, "ORIGIN_NOT_ALLOWED", "Request origin is not allowed")
+    }
+  }
   const rest = url.pathname.split("/").filter(Boolean).slice(2)
   const match = matchRoute(req.method, rest)
   if (!match) {

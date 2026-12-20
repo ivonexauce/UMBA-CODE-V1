@@ -142,19 +142,38 @@ for (const suffix of ["-wal", "-shm"]) {
   const file = `${dbPath}${suffix}`
   if (existsSync(file)) chmodSync(file, 0o600)
 }
+// Existing databases may predate at-rest encryption; seal workspace credentials before serving.
+migrateWorkspaceSecrets()
+
+const SECRET_PREFIX = "enc:v1:"
+
+function sealSecret(value: string): string {
+  if (value === "") return ""
+  return `${SECRET_PREFIX}${encryptSecret(value)}`
+}
+
+function openSecret(value: string): string {
+  if (!value.startsWith(SECRET_PREFIX)) return value
+  return decryptSecret(value.slice(SECRET_PREFIX.length))
+}
+
+function openWorkspaceRow(row: WorkspaceRow): WorkspaceRow {
+  return { ...row, engine_key: openSecret(row.engine_key), engine_password: openSecret(row.engine_password) }
+}
 
 export function listWorkspaces(tenantId: string): WorkspaceRow[] {
   return db
     .query<WorkspaceRow, [string]>("SELECT * FROM workspaces WHERE tenant_id = ? ORDER BY created_at ASC")
     .all(tenantId)
+    .map(openWorkspaceRow)
 }
 
 export function getWorkspace(tenantId: string, workspaceId: string): WorkspaceRow | null {
-  return (
+  const row =
     db
       .query<WorkspaceRow, [string, string]>("SELECT * FROM workspaces WHERE tenant_id = ? AND id = ?")
       .get(tenantId, workspaceId) ?? null
-  )
+  return row ? openWorkspaceRow(row) : null
 }
 
 export function nextWorkspaceSlot(): number {
@@ -165,7 +184,37 @@ export function nextWorkspaceSlot(): number {
 export function insertWorkspace(row: WorkspaceRow) {
   db.query(
     "INSERT INTO workspaces (id, tenant_id, name, created_at, slot, engine_key, engine_password) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(row.id, row.tenant_id, row.name, row.created_at, row.slot, row.engine_key, row.engine_password)
+  ).run(
+    row.id,
+    row.tenant_id,
+    row.name,
+    row.created_at,
+    row.slot,
+    sealSecret(row.engine_key),
+    sealSecret(row.engine_password),
+  )
+}
+
+/** Encrypt any pre-existing plaintext workspace credentials in place. Idempotent and safe to run at startup. */
+export function migrateWorkspaceSecrets(): number {
+  const rows = db
+    .query<{ id: string; engine_key: string; engine_password: string }, []>(
+      "SELECT id, engine_key, engine_password FROM workspaces",
+    )
+    .all()
+  const update = db.query("UPDATE workspaces SET engine_key = ?, engine_password = ? WHERE id = ?")
+  let migrated = 0
+  for (const row of rows) {
+    const engineKey = row.engine_key === "" || row.engine_key.startsWith(SECRET_PREFIX) ? row.engine_key : sealSecret(row.engine_key)
+    const enginePassword =
+      row.engine_password === "" || row.engine_password.startsWith(SECRET_PREFIX)
+        ? row.engine_password
+        : sealSecret(row.engine_password)
+    if (engineKey === row.engine_key && enginePassword === row.engine_password) continue
+    update.run(engineKey, enginePassword, row.id)
+    migrated += 1
+  }
+  return migrated
 }
 
 export function deleteWorkspaceRow(tenantId: string, workspaceId: string) {

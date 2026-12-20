@@ -34,9 +34,13 @@ Developer ID, and not published. Production distribution is blocked on signing c
 - Linux x64 + arm64: `package-linux.sh` (AppImage, deb, rpm, tar.zst)
 - Windows x64: `package.ps1` (setup.exe, zip, tar.zst)
 
-The `checksums` job computes `SHA256SUMS`; the `publish` job runs in the protected `release`
-environment, requires the Ed25519 `UMBA_UPDATE_SIGNING_KEY` secret, blocks stable publication
-unless signing is confirmed, and creates a **draft** GitHub release. See
+The `checksums` job merges all platform artifacts, overlays signed/notarized macOS artifacts when
+`sign-macos` succeeds, and generates `SHA256SUMS`. The `sign-macos` job runs in the protected
+`release` environment (manual approval) with Apple Developer ID and notary secrets. The `publish`
+job also runs in `release`, requires the Ed25519 `UMBA_UPDATE_SIGNING_KEY` secret, blocks draft
+publication unless the signed macOS marker/output is present (`MAC_SIGNED=true` /
+`dist/MACOS_SIGNED.txt`) or `publish_unsigned=true` is explicitly set for a labelled test draft,
+and creates a **draft** GitHub release. Windows Authenticode signing is not yet automated. See
 [`RELEASE_PROCESS.md`](RELEASE_PROCESS.md).
 
 ## Never install from unofficial sources

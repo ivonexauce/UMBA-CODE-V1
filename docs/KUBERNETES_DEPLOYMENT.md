@@ -19,7 +19,10 @@ kubectl apply --dry-run=client --validate=false -f deploy/k8s/umba-code.yaml
 - Container `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `privileged: false`,
   `capabilities.drop: [ALL]` plus only the minimal capabilities needed for workspace ownership
   and UID switching (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `KILL`, `SETGID`, `SETUID`), `/tmp` emptyDir.
-- Startup TCP, readiness HTTP `/api/umba/health`, and liveness probes.
+- Startup TCP, readiness HTTP `/readyz` (fails when BackAI is unreachable), and liveness HTTP
+  `/healthz` (process-only, avoids restart loops during BackAI outages) probes.
+- ConfigMap carries rate-limit settings and `/data/audit.jsonl`; keep `UMBA_METRICS_TOKEN` in the
+  `existingSecret` (never in `values.yaml`/ConfigMap) and keep the audit log/PVC on persistent storage.
 - Secrets referenced through an external/`existingSecret` (never placed in values or manifest);
   ingress disabled by default; BackAI hosted separately or via Compose.
 

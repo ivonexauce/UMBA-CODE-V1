@@ -6,33 +6,32 @@ The platform packages are built from `packages/desktop` and published as GitHub 
 The Download Centre at `https://code.umbaconsulting.com/download/` reads the repository's
 public Releases live and stays in a "Coming soon" state until releases are published.
 
-### macOS (arm64, local verification build)
+### macOS
 
-A real DMG and ZIP have been built and verified from the arm64 Rune bundle:
+- Local verification build (not published): `UMBA-CODE-0.0.0-phase3-macos-arm64.dmg` and `.zip`
+  were produced and verified, including an `Applications` symlink, checksum, install copy, launch,
+  ad-hoc `codesign --verify --deep --strict`, and `--version`. These are **ad-hoc development
+  artifacts**, not production installers.
+- Production packaging: `UMBA_CODESIGN_IDENTITY="Developer ID Application: …"`,
+  `UMBA_MAC_REQUIRE_SIGNED=1`, `UMBA_MAC_NOTARIZE=1` plus notary credentials passed to
+  `packages/desktop/apps/desktop/scripts/package-macos.sh`; the script signs inside-out with
+  hardened runtime, notarizes and staples the app and DMG, verifies with `codesign`, `stapler` and
+  `spctl`, and emits `.sha256`. It fails closed when an identity or notary credential is missing.
+- `.github/workflows/deploy-release.yml` has a `sign-macos` job for tag pushes or dispatch with
+  `sign=true`; it runs in the protected `release` environment. Required secrets:
+  `APPLE_SIGNING_CERTIFICATE`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`,
+  `APPLE_NOTARY_ISSUER_ID`. No such environment/secrets exist yet.
 
-- `UMBA-CODE-0.0.0-phase3-macos-arm64.dmg` — open and drag **UMBA CODE** to Applications.
-- `UMBA-CODE-0.0.0-phase3-macos-arm64.zip` — extract `UMBA CODE.app` and move it to Applications.
+### Windows (x64) and Linux (x64, arm64)
 
-Verify the checksum before installing:
+The release workflow builds:
 
-```bash
-shasum -a 256 -c UMBA-CODE-0.0.0-phase3-macos-arm64.sha256
-```
+- Windows x64: `UMBA-CODE-Rune-<version>-windows-x64-setup.exe`, `.zip`, `.tar.zst` (not
+  Authenticode signed).
+- Linux x64/arm64: `.AppImage`, `.deb`, `.rpm`, `.tar.zst` (not code-signed).
 
-**This artifact is ad-hoc signed (not Developer ID signed or notarized) and is a development
-build (`0.0.0-phase3`, dev channel).** macOS Gatekeeper will require an explicit override.
-Do not distribute it as a production release; production macOS builds require an Apple
-Developer ID Application certificate and notarization.
-
-### Windows and Linux
-
-Real installers are produced by `.github/workflows/deploy-release.yml` once it runs on CI:
-
-- Windows x64: `UMBA-CODE-Rune-<version>-windows-x64-setup.exe`, `.zip`, `.tar.zst`
-- Linux x64/arm64: `.AppImage`, `.deb`, `.rpm`, `.tar.zst`
-
-They have not yet been built/verified on this macOS host. See [`DOWNLOADS.md`](DOWNLOADS.md)
-and [`RELEASE_PROCESS.md`](RELEASE_PROCESS.md).
+See [`DOWNLOADS.md`](DOWNLOADS.md) and [`RELEASE_PROCESS.md`](RELEASE_PROCESS.md) for the current
+CI run evidence and signing blockers. Do not distribute unsigned artifacts as production builds.
 
 ## Running from source (development)
 
@@ -57,7 +56,12 @@ Production requires an HTTPS origin (`UMBA_PUBLIC_URL=https://...`) and a valid
 
 ## Verification
 
-- `cd umba && bun test` — 148 tests pass on `production-hardening`.
+- `cd umba && bun test` — 162 tests pass across 14 files on `production-hardening`
+  (`umba/gateway` subset: 60 tests).
 - `cd packages/core && bun test test/permission.test.ts test/tool-shell.test.ts` — 280 pass, 7 skip.
-- `cd packages/desktop && bash scripts/guardrails.sh` — guardrail checks.
-- macOS installer verification log: `docs/evidence/production-hardening/macos-installer-verification.log`.
+- `cd packages/desktop && bash scripts/guardrails.sh` — 14/14 guardrail checks pass.
+- `cd umba/tests/updater-trust && cargo test` — 5 updater-signature trust tests pass.
+- Gateway hardening log and installer verification log live under `docs/evidence/production-hardening/`.
+- Release workflow: `.github/workflows/deploy-release.yml` validates and builds macOS/Linux/Windows
+  artifacts and signs macOS only through the protected `release` environment (see
+  `docs/RELEASE_PROCESS.md`).

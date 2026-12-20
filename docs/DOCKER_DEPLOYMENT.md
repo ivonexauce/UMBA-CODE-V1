@@ -49,13 +49,26 @@ UMBA_PROVIDER_ENCRYPTION_KEY=$(openssl rand -base64 32) \
 
 - The gateway has no TLS listener; terminate HTTPS at an operator reverse proxy and set
   `UMBA_PUBLIC_URL=https://...`. Do not expose gateway directly to the internet.
+- Health: `/healthz` is liveness (process only), `/readyz` is readiness (BackAI runtime reachable);
+  the Compose image healthcheck remains `/api/umba/health`. Set `UMBA_METRICS_TOKEN` (>= 16 chars,
+  keep in a secret) before exposing `/metrics` to Prometheus; without it `/metrics` is loopback-only.
+- Rate limiting/audit: `UMBA_API_RATE_LIMIT_PER_MINUTE`, `UMBA_AUTH_RATE_LIMIT_PER_MINUTE`,
+  `UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE` tune fixed-window limits; `UMBA_AUDIT_LOG` defaults to
+  `/data/audit.jsonl` on the persistent volume (mode `0600`, rotated to `.1` at 10 MiB). Limits are
+  per gateway process, so keep `replicas: 1` or add edge rate limiting before scaling.
 - Persistence: named volumes `umba_umba-data` (SQLite now with encrypted engine credentials,
-  workspaces, logs) and `umba_postgres-data` plus `.env` files. Back up SQLite + Postgres dump
-  consistently; protect backups as secrets.
+  workspaces, audit log) and `umba_postgres-data` plus `.env` files. Back up with the gateway
+  backup CLI (`bun umba/gateway/src/backup.ts create|verify|restore`, consistent `VACUUM INTO` SQLite
+  snapshot + workspaces + audit log with SHA-256 manifest) and a Postgres dump; protect backups as
+  secrets. The CLI intentionally excludes `.encryption-key` — store `UMBA_PROVIDER_ENCRYPTION_KEY`
+  separately in a secret manager.
 - Set `UMBA_PROVIDER_ENCRYPTION_KEY` (base64 32 bytes) in production; startup fails closed if
   missing/invalid. `.umba/backai/.env` and `deploy/.env` must be mode 600 and never committed.
 - Postgres uses the restricted `afstack_app` role with RLS; pinned upstream still defines a dev
   superuser (`afstack`) — rotate/override or use managed Postgres before production.
+- Reverse proxy: terminate TLS, forward to `127.0.0.1:${UMBA_PORT}`, set `UMBA_TRUST_PROXY=true` only
+  when the proxy overwrites client IP headers, block or protect `/metrics` and `/api/desktop-auth/*`
+  from untrusted networks, and enforce request/body size limits at the proxy as defense in depth.
 
 ## Verification status
 

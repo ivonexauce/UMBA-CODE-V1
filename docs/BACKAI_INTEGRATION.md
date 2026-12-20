@@ -25,6 +25,7 @@ directory and is not vendored into this repository.
 | API keys | `/api/umba/keys` proxies list/create (`POST /api/v1/me/keys`) and revoke (`DELETE /api/v1/me/keys/:id`). |
 | Entitlements | Fetched for `/api/umba/me`; informational, catalog allowlist is enforcement. |
 | Desktop auth | `signOutBackai` on logout; session cookie encrypted in gateway DB. |
+| Usage/billing | `GET /api/umba/usage` aggregates gateway-observed usage (`gateway_usage_events`, 90-day retention) and proxies real BackAI `GET /api/v1/billing/meters`; reports `available:false` when BackAI cannot provide meters. |
 | LLM calls | Engine calls BackAI `/api/v1/llm` with the workspace-scoped key; BackAI forwards to the configured adapter (`remote`, see [`MODEL_PROVIDERS.md`](MODEL_PROVIDERS.md)). |
 
 ## Deployment

@@ -36,6 +36,22 @@ endpoints, and verification evidence.
   Bearer-authenticated requests are exempt. Covered by regression tests in
   `umba/gateway/test/security.test.ts` (including missing Origin, cross-origin, and valid same-origin).
 
+## Gateway abuse controls and observability
+
+- Fixed-window, process-local rate limits protect desktop-auth (`240/min`), `/api/auth/*`
+  (`120/min`), and `/api/umba/*` per client IP and per tenant (`600/min`) with `429 RATE_LIMITED`
+  and `Retry-After` / `x-ratelimit-*` headers. Client IPs honour forwarded headers only when
+  `UMBA_TRUST_PROXY=true`. Not distributed; keep one gateway replica or use an edge limiter.
+- `GET /healthz` is liveness and `GET /readyz` is BackAI readiness (`/api/umba/health` remains the
+  Compose healthcheck). `GET /metrics` exposes Prometheus counters only to loopback or requests
+  bearing `UMBA_METRICS_TOKEN`.
+- Audit log (`UMBA_AUDIT_LOG`, default `<UMBA_DATA_DIR>/audit.jsonl`, mode `0600`, 10 MiB
+  rotation) records mutations, auth failures, desktop-auth authorization reads, and denials with
+  secret keys redacted and query strings stripped.
+- Tests: `umba/gateway/test/hardening.test.ts` covers limiters, headers, audit redaction/mode,
+  metrics access, health/readiness, usage/meter reporting, backup/verify/restore/tamper, and
+  workspace isolation.
+
 ## Configuration
 
 Key environment variables (see [`API_GATEWAY.md`](API_GATEWAY.md) and `umba/gateway/src/config.ts`):
@@ -47,10 +63,15 @@ Key environment variables (see [`API_GATEWAY.md`](API_GATEWAY.md) and `umba/gate
   `UMBA_DESKTOP_CODE_TTL_SECONDS` (120), `UMBA_DESKTOP_FLOW_TTL_SECONDS` (600).
 - `UMBA_TRUST_PROXY` (default false) — only trust right-most `x-forwarded-for` / `cf-connecting-ip`
   behind a trusted proxy.
+- `UMBA_API_RATE_LIMIT_PER_MINUTE` (600), `UMBA_AUTH_RATE_LIMIT_PER_MINUTE` (120),
+  `UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE` (240), `UMBA_AUDIT_LOG`, and `UMBA_METRICS_TOKEN`
+  (minimum 16 characters; loopback-only when unset).
 
 ## Unverified areas
 
 OAuth/social login, SSO/OIDC/SAML, 2FA/MFA, email verification, password reset, live Stripe
 billing/entitlements, real provider keys and interactive OS keychain dialogs have not been
-exercised end-to-end. Interactive sign-in against a deployed production gateway is blocked on
-deploying BackAI + gateway with real credentials.
+exercised end-to-end against a deployed production stack. Interactive sign-in against a deployed
+production gateway is blocked on deploying BackAI + gateway with real credentials; local gateway
+and BackAI test-harness runs are not a production deployment. There is no publicly deployed UMBA
+Gateway or BackAI origin yet, so no production auth endpoint exists to connect the desktop client to.

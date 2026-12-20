@@ -3,11 +3,13 @@ name: deploy-release
 # UMBA CODE release pipeline.
 #
 # Artifacts are built from repository code with contents: read only and no secrets.
-# Signing/publishing runs in the protected `release` environment and requires manual approval.
-# Unsigned artifacts are clearly labelled and can only be attached to a draft release when
-# publish_unsigned is explicitly set; production distribution still requires Apple Developer ID
-# signing + notarization (macOS), Authenticode (Windows), and UMBA_UPDATE_SIGNING_KEY (Ed25519
-# update manifest). See docs/RELEASE_PROCESS.md.
+# Signing/notarizing runs in the protected `release` environment (sign=true or publish=true) and
+# requires manual approval. macOS signing uses APPLE_SIGNING_CERTIFICATE (base64 p12, empty
+# passphrase) and APPLE_NOTARY_KEY/APPLE_NOTARY_KEY_ID/APPLE_NOTARY_ISSUER_ID. Unsigned artifacts
+# are clearly labelled and can only be attached to a draft release when publish_unsigned is
+# explicitly set; production distribution still requires Apple Developer ID signing + notarization
+# (macOS), Authenticode (Windows), and UMBA_UPDATE_SIGNING_KEY (Ed25519 update manifest). See
+# docs/RELEASE_PROCESS.md.
 
 on:
   pull_request:
@@ -34,6 +36,11 @@ on:
         default: false
       publish_unsigned:
         description: "Explicitly allow attaching unsigned installers to the draft release"
+        required: false
+        type: boolean
+        default: false
+      sign:
+        description: "Sign and notarize macOS installers in the protected release environment"
         required: false
         type: boolean
         default: false
@@ -246,15 +253,147 @@ jobs:
           path: ${{ runner.temp }}/out/*
           retention-days: 14
 
+  sign-macos:
+    name: sign and notarize macOS (${{ matrix.arch }})
+    needs: [meta, build-macos]
+    if: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && (inputs.sign || (inputs.publish && needs.meta.outputs.channel == 'stable'))) }}
+    runs-on: macos-15
+    environment:
+      name: release
+      url: https://github.com/${{ github.repository }}/releases
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    outputs:
+      mac_signed: ${{ steps.mark.outputs.mac_signed }}
+    env:
+      UMBA_CODESIGN_KEYCHAIN: build.keychain
+      UMBA_MAC_REQUIRE_SIGNED: "1"
+      UMBA_MAC_NOTARIZE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: umba-macos-${{ matrix.arch }}
+          path: ${{ runner.temp }}/unsigned
+      - name: Verify required signing secrets
+        env:
+          APPLE_SIGNING_CERTIFICATE: ${{ secrets.APPLE_SIGNING_CERTIFICATE }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in APPLE_SIGNING_CERTIFICATE APPLE_NOTARY_KEY APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required release secret: $name" >&2
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Import Developer ID certificate
+        env:
+          APPLE_SIGNING_CERTIFICATE: ${{ secrets.APPLE_SIGNING_CERTIFICATE }}
+        run: bash .github/release/import-certificate.sh
+      - name: Locate Developer ID Application identity
+        run: |
+          set -euo pipefail
+          identity=$(security find-identity -v -p codesigning build.keychain | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -n 1)
+          [ -n "$identity" ] || { echo "::error::No Developer ID Application identity found in imported certificate" >&2; exit 1; }
+          echo "UMBA_CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+      - name: Sign, notarize, and package
+        env:
+          UMBA_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          UMBA_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          UMBA_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          zip=$(find "$RUNNER_TEMP/unsigned" -maxdepth 1 -name '*-macos-${{ matrix.arch }}.zip' | head -n 1)
+          [ -n "$zip" ] || { echo "::error::Unsigned macOS ${{ matrix.arch }} ZIP not found" >&2; exit 1; }
+          mkdir -p "$RUNNER_TEMP/unpack" "$RUNNER_TEMP/out"
+          /usr/bin/ditto -x -k --norsrc "$zip" "$RUNNER_TEMP/unpack"
+          app=$(find "$RUNNER_TEMP/unpack" -maxdepth 1 -name '*.app' -type d | head -n 1)
+          [ -n "$app" ] && [ ! -L "$app" ] || { echo "::error::Expected one .app bundle in unsigned ZIP" >&2; exit 1; }
+          bash packages/desktop/apps/desktop/scripts/package-macos.sh "$app" "$RUNNER_TEMP/out"
+      - name: Verify signed and notarized artifacts
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          shasum -a 256 -c ./*.sha256
+          dmg=$(find . -maxdepth 1 -name '*-macos-${{ matrix.arch }}.dmg' | head -n 1)
+          zip=$(find . -maxdepth 1 -name '*-macos-${{ matrix.arch }}.zip' | head -n 1)
+          [ -n "$dmg" ] && [ -n "$zip" ] || { echo "::error::Missing signed macOS ${{ matrix.arch }} artifacts" >&2; exit 1; }
+          bash "$GITHUB_WORKSPACE/packages/desktop/apps/desktop/scripts/macos-signing.sh" verify-dmg "$dmg"
+          rm -rf "$RUNNER_TEMP/zipcheck"
+          /usr/bin/ditto -x -k --norsrc "$zip" "$RUNNER_TEMP/zipcheck"
+          zipped_app=$(find "$RUNNER_TEMP/zipcheck" -maxdepth 1 -name '*.app' -type d | head -n 1)
+          [ -n "$zipped_app" ] || { echo "::error::Signed ZIP does not contain an .app bundle" >&2; exit 1; }
+          bash "$GITHUB_WORKSPACE/packages/desktop/apps/desktop/scripts/macos-signing.sh" verify-app "$zipped_app"
+          codesign --display --verbose=4 "$zipped_app" 2>&1 | grep -Fq "Authority=Developer ID Application"
+          codesign --display --verbose=4 "$zipped_app" 2>&1 | grep -Eq 'flags=.*runtime'
+          printf 'codesign=Developer ID Application\nhardened_runtime=true\nnotarized=true\nverified_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/out/MACOS_SIGNED.txt"
+          echo "mac_signed=true" >> "$GITHUB_OUTPUT"
+        id: mark
+      - name: Upload signed macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: umba-macos-signed-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out/*
+          retention-days: 14
+      - name: Delete temporary keychain
+        if: always()
+        run: security delete-keychain build.keychain || true
+
   checksums:
     name: collect artifacts and checksums
-    needs: [meta, build-macos, build-linux, build-windows]
+    needs: [meta, build-macos, build-linux, build-windows, sign-macos]
+    if: ${{ always() && needs.meta.result == 'success' && needs.build-macos.result == 'success' && needs.build-linux.result == 'success' && needs.build-windows.result == 'success' && (needs.sign-macos.result == 'success' || needs.sign-macos.result == 'skipped') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: umba-macos-arm64
           path: dist
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: umba-macos-x64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: umba-linux-x64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: umba-linux-arm64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: umba-windows-x64
+          path: dist
+      - uses: actions/download-artifact@v4
+        if: needs.sign-macos.result == 'success'
+        with:
+          name: umba-macos-signed-arm64
+          path: signed-macos-arm64
+      - uses: actions/download-artifact@v4
+        if: needs.sign-macos.result == 'success'
+        with:
+          name: umba-macos-signed-x64
+          path: signed-macos-x64
+      - name: Overlay signed macOS artifacts
+        if: needs.sign-macos.result == 'success'
+        run: |
+          set -euo pipefail
+          cp -f signed-macos-arm64/* dist/
+          cp -f signed-macos-x64/* dist/
+          test -f dist/MACOS_SIGNED.txt || { echo "::error::Signed macOS verification marker missing" >&2; exit 1; }
+          cat dist/MACOS_SIGNED.txt
       - name: Compute SHA-256 checksums
         run: |
           set -euo pipefail
@@ -269,7 +408,7 @@ jobs:
 
   publish:
     name: sign and publish draft release (approval required)
-    needs: [meta, checksums]
+    needs: [meta, checksums, sign-macos]
     runs-on: ubuntu-24.04
     if: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     environment:
@@ -281,6 +420,7 @@ jobs:
       VERSION: ${{ needs.meta.outputs.version }}
       CHANNEL: ${{ needs.meta.outputs.channel }}
       ALLOW_UNSIGNED: ${{ inputs.publish_unsigned || 'false' }}
+      MAC_SIGNED: ${{ needs.sign-macos.outputs.mac_signed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -296,15 +436,18 @@ jobs:
       - name: Verify production gates
         env:
           UMBA_UPDATE_SIGNING_KEY: ${{ secrets.UMBA_UPDATE_SIGNING_KEY }}
-          MAC_SIGNED: ${{ secrets.UMBA_MAC_SIGNED }}
         run: |
           set -euo pipefail
           if [ -z "$UMBA_UPDATE_SIGNING_KEY" ]; then
             echo "::error::UMBA_UPDATE_SIGNING_KEY secret is required to sign the update manifest" >&2
             exit 1
           fi
-          if [ "$CHANNEL" = "stable" ] && [ "$ALLOW_UNSIGNED" != "true" ] && [ "$MAC_SIGNED" != "true" ]; then
-            echo "::error::Stable publication requires Apple Developer ID / Windows Authenticode signing. Set the signing secrets or explicitly dispatch with publish_unsigned=true for a draft test release." >&2
+          mac_signed="$MAC_SIGNED"
+          if [ "$mac_signed" != "true" ] && [ -f dist/MACOS_SIGNED.txt ]; then
+            mac_signed=true
+          fi
+          if [ "$mac_signed" != "true" ] && [ "$ALLOW_UNSIGNED" != "true" ]; then
+            echo "::error::Draft publication requires the signed/notarized macOS artifacts (dispatch with sign=true) or an explicit publish_unsigned=true for a clearly labelled unsigned test draft. Windows Authenticode signing is not yet automated." >&2
             exit 1
           fi
       - name: Sign release manifest
@@ -358,6 +501,6 @@ jobs:
           body: |
             Automated draft release for UMBA CODE v${{ env.VERSION }} (${{ env.CHANNEL }}).
 
-            Artifacts in this draft were built in a public CI workflow. Unless `UMBA_MAC_SIGNED`/Windows signing secrets were configured, they are UNSIGNED and must not be distributed to end users. Verify `SHA256SUMS` and `release-manifest.signed.json` before promotion.
+            Artifacts in this draft were built in a public CI workflow. Unless the macOS signing job and Windows signing secrets ran, they are UNSIGNED and must not be distributed to end users. Verify `SHA256SUMS` and `release-manifest.signed.json` before promotion.
           files: |
             dist/**

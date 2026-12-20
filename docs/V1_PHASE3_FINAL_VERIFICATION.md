@@ -1,3 +1,5 @@
+> **Superseded 2026-12-20:** This intermediate snapshot was written while the macOS build was still compiling. See `docs/V1_PHASE3_CLOSEOUT_REPORT.md` for the fresh, completed Phase 3 closeout verification and verdict.
+
 # UMBA CODE V1 — Phase 3 Final Verification
 
 **Branch:** `phase3-release-engineering` (HEAD: `f8a4a9b656`)

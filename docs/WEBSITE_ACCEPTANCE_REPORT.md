@@ -4,7 +4,7 @@ Target: `https://code.umbaconsulting.com`
 Branch: `feature/umba-code-website`
 Worktree: `/Users/umbaconsultingengineers/UMBA-CODE-V1-website`
 Commit base: `f9ce7de3cc` (Phase 3 closeout)
-Status: All website files staged, uncommitted
+Status: Deployed live and verified at `https://code.umbaconsulting.com` (deployment commit `2c6adcda8f`)
 
 This report covers the complete website implementation: architecture, pages, assets, test results, build status, Hostinger deployment guidance, branch/commit status, and known blockers.
 
@@ -26,7 +26,7 @@ This report covers the complete website implementation: architecture, pages, ass
 | Cookies | None set by the website itself (only backend session cookies via proxy) |
 
 Build output (verified):
-- `dist/static/index-CL_50eJA.js` — 531.89 kB / gzip 152.88 kB
+- `dist/static/index-DS5WIhJM.js` — 533.32 kB / gzip 153.12 kB
 - `dist/static/index-yDnjUYBQ.css` — 65.97 kB / gzip 12.44 kB
 - CSP script hash: `sha256-TfUL0tPpi6CjnJ+mWT48RFqx3K1jbB0v/07i68dBpGM=`
 
@@ -237,34 +237,32 @@ Summary:
 - Custom domain: `code.umbaconsulting.com` as its own site, DNS + free SSL
 - `.htaccess` template provided (conservative, no rewrite/forced HTTPS)
 
-### Unverified Hostinger items
-- SPA history fallback / custom 404 in Vite Web App container
-- `.htaccess` effect on Node.js app
-- Exact CNAME target
-- Build command editability
-
-### Blockers (require explicit approval)
-- No Hostinger account/plan access or DNS credentials
-- No production deployment or DNS change
-- `UMBA_GATEWAY_ORIGIN` requires deployed gateway; Account/Console return 503 without it
+### Live deployment (verified 2026-12-20)
+- Hostinger Node.js Web App for `code.umbaconsulting.com`: repo `ivonexauce/UMBA-CODE-V1`, branch `feature/umba-code-website`, root `services/website`, framework `Other`, Node `22.x`, runtime `Bun`, package manager `bun`, output `dist`, entry `server.mjs`
+- Hostinger's Build command selector for the `Other` preset offers only `None` (it is not free-text), so the prerendered `dist/` is committed to the branch and published as-is. `server.mjs` falls back to `bun run build` if `dist/` is ever missing at startup
+- DNS/SSL: `code.umbaconsulting.com` resolves to Hostinger (`91.108.106.34`, `88.222.243.213`); valid Let's Encrypt certificate; HTTP→HTTPS 301
+- Live routes return 200 with real prerendered HTML: `/`, `/download/`, `/docs/`, `/models/`, `/developers/`, `/free-ai/`, `/account/`, `/console/`, `/robots.txt`, `/sitemap.xml`; unknown paths return the real `404.html` with status 404
+- Security headers verified live: CSP (including JSON-LD script hash), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP, HSTS
+- Live browser checks (Playwright) at 375×812, 768×1024, 1280×800: correct titles/headings, CSS/JS assets 200, no console errors, no horizontal overflow, mobile navigation opens with all links; screenshots in `docs/evidence/website/live/`
+- `UMBA_GATEWAY_ORIGIN` is unset: `/api/*` returns 503 `GATEWAY_NOT_CONFIGURED`, and Account/Console show honest unavailability
 
 ---
 
 ## 7. Branch and commit status
 
 - Branch: `feature/umba-code-website` (from `f9ce7de3cc`)
-- No commits yet on this branch; all `services/website/` files are staged and untracked
-- Main repo Phase 4 uncommitted work is preserved and untouched (not merged)
-- No PRs auto-merged; no repository visibility changes
-- No push or deploy performed
+- Commits: `484ada153e` (website implementation, docs, evidence), `db3f6bd17e` (production start script), `b427ac465c` / `6a48d76b9d` / `ba737a4f8a` / `4ae1ae0df4` (runtime build fallback iterations), `2c6adcda8f` (commit prerendered `dist/` so Hostinger's no-build-command preset publishes a working app, plus corrected fallback and docs)
+- Branch pushed to `origin/feature/umba-code-website`; Hostinger auto-deploys each push. Latest deployment `2c6adcda8f` completed and is current
+- `main` untouched at `78bd910eb3`; no PRs opened or merged; no repository visibility changes
+- No DNS, nameserver, MX/SPF/DKIM/DMARC, or SSL changes made
 
-Commit will include:
-- `services/website/` — all source, tests, scripts, config, assets, hosting template
+Commits include:
+- `services/website/` — all source, tests, scripts, config, assets, hosting template, and the committed prerendered `dist/`
 - `docs/WEBSITE_HOSTINGER_DEPLOYMENT.md`
 - `docs/WEBSITE_ACCEPTANCE_REPORT.md`
-- 90 browser verification screenshots under `docs/evidence/website/`
+- Browser verification screenshots under `services/website/docs/evidence/website/` (fixture gateway runs) and `services/website/docs/evidence/website/live/` (live domain runs)
 
-Excluded (gitignored): `node_modules`, `dist`, `.ssr`
+Excluded (gitignored): `node_modules`, `.ssr`
 
 ---
 
@@ -281,7 +279,7 @@ Excluded (gitignored): `node_modules`, `dist`, `.ssr`
 - No third-party AI provider access or quotas from an UMBA Account (BYOK only)
 
 ### External dependency blockers
-- No Hostinger account or DNS access for production deployment
+- `UMBA_GATEWAY_ORIGIN` is not configured in the live deployment (no deployed UMBA Gateway), so `/api/*` returns 503 `GATEWAY_NOT_CONFIGURED`
 - No real provider API keys or production BackAI credentials for live end-to-end checks
 - Tests use a clearly labelled local contract fixture gateway (fictional data)
 - Live GitHub Releases API verified separately as returning zero releases
@@ -295,10 +293,9 @@ Excluded (gitignored): `node_modules`, `dist`, `.ssr`
 
 ## 9. What was NOT done
 
-- No production deployment
-- No DNS changes
-- No repository visibility change
-- No push to remote
+- No `UMBA_GATEWAY_ORIGIN` configured and no production BackAI credentials
+- No DNS/nameserver/MX/SPF/DKIM/DMARC changes
+- No merge to `main`, no PR merge, no force-push, no repository visibility change
 - No `.changeset` files (repo does not use Changesets)
 - No changes to `services/site` (upstream site left untouched)
 - No Phase 4 Chrome extension / Browser Bridge work mixed into this commit

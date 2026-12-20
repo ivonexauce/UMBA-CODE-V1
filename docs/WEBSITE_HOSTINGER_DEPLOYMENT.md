@@ -4,9 +4,9 @@ Target: `https://code.umbaconsulting.com`
 Source: `services/website/` in the `ivonexauce/UMBA-CODE-V1` repository
 Branch: `feature/umba-code-website`
 
-This document describes how to deploy the UMBA CODE public website to Hostinger via GitHub-connected deployment. It records verified Hostinger plan capabilities, unresolved items, and the steps required before production deployment.
+This document describes how to deploy the UMBA CODE public website to Hostinger via GitHub-connected deployment. It records verified Hostinger plan capabilities, the observed behaviour of the live deployment, and the steps required to deploy or redeploy.
 
-**No production deployment, DNS change, or repository visibility change may be made without explicit approval.**
+**No DNS change, nameserver change, or repository visibility change may be made without explicit approval.**
 
 ---
 
@@ -48,12 +48,12 @@ Hostinger Node.js Web Apps are available on Web, Cloud, and Agency hosting plans
 | SSL | Free SSL included |
 | CDN static caching | Requires Hostinger nameservers |
 
-Unverified items (must be confirmed against the actual Hostinger plan):
-- SPA history fallback / custom 404 handling in the Vite Web App container
-- Whether `.htaccess` directives affect the Node.js application
-- Hosted `/api/*` proxy behaviour (must be implemented in app code, `server.mjs`)
-- Exact CNAME target for the subdomain
-- Whether the build command is editable in the Hostinger UI
+Observed on the live deployment (Dec 2026):
+- The `Other` framework preset's Build command selector is preset-only; its single option is `None`. The platform therefore publishes the checked-in `dist/` without running a build
+- `server.mjs` serves clean history URLs and the custom `404.html`; all security headers/CSP are set by `server.mjs` (verified live) rather than `.htaccess`
+- `.htaccess` is published with `dist/` but the Node.js app does not rely on it
+- `code.umbaconsulting.com` resolves to Hostinger (`91.108.106.34`, `88.222.243.213`) with a valid Let's Encrypt certificate; HTTP redirects 301 to HTTPS
+- The `/api/*` proxy returns 503 `GATEWAY_NOT_CONFIGURED` until `UMBA_GATEWAY_ORIGIN` is set
 
 ## 3. Deployment architecture
 
@@ -63,7 +63,7 @@ GitHub (ivonexauce/UMBA-CODE-V1, branch: feature/umba-code-website)
         v (GitHub OAuth connect)
 Hostinger Node.js Web App (code.umbaconsulting.com)
         |
-        +-- Build: bun install && bun run build
+        +-- Build: Hostinger runs bun install; no build command in the Other preset, so committed dist/ is published
         +-- Output: dist/
         +-- Entry: server.mjs (PORT/HOST from Hostinger env)
         |
@@ -87,9 +87,21 @@ build: vite build && vite build --ssr src/entry-server.tsx --outDir .ssr --empty
 - `script/prerender.ts` → prerenders all 42 routes (41 + 404), writes `sitemap.xml`, `robots.txt`, `csp-hashes.json`, `.htaccess`
 
 Build output (verified):
-- `dist/static/index-CL_50eJA.js` — 531.89 kB / gzip 152.88 kB
+- `dist/static/index-DS5WIhJM.js` — 533.32 kB / gzip 153.12 kB
 - `dist/static/index-yDnjUYBQ.css` — 65.97 kB / gzip 12.44 kB
 - CSP script hash: `sha256-TfUL0tPpi6CjnJ+mWT48RFqx3K1jbB0v/07i68dBpGM=`
+
+### Hostinger build step
+
+Hostinger's Web App `Other` preset exposes a preset-only Build command selector whose only option is `None`, so the platform publishes the checked-in `dist/` without running a build. Whenever site content or assets change, regenerate and commit `dist/`:
+
+```
+cd services/website
+bun run build
+git add dist
+```
+
+If `dist/` is missing at startup (for example a clean checkout), `server.mjs` attempts `bun run build` from `services/website/` before serving and logs the failure if that cannot run.
 
 Build warnings (reviewed, non-fatal):
 - JS chunk >500 kB — reviewed, acceptable for a single-page static app
@@ -150,16 +162,16 @@ When `UMBA_GATEWAY_ORIGIN` is set, `server.mjs` proxies same-origin `/api/*` req
 
 ## 9. Pre-deployment checklist
 
-- [ ] Confirm Hostinger plan supports Node.js Web Apps and `.htaccess`
-- [ ] Confirm build command is editable (`bun run build` from `services/website/`)
+- [x] Confirm Hostinger plan supports Node.js Web Apps and `.htaccess`
+- [x] Hostinger Web App created for `code.umbaconsulting.com`; `Other` preset has no editable build command, so `dist/` is committed
 - [ ] Confirm `UMBA_DIST_DIR` and `UMBA_GATEWAY_ORIGIN` can be set as env vars
-- [ ] Confirm exact CNAME/A record target for `code.umbaconsulting.com`
-- [ ] Confirm `.htaccess` is honored for the Node.js app (or rely on `server.mjs` headers)
-- [ ] Confirm SPA history fallback works (prerendered HTML covers all routes; `404.html` for unknown)
-- [ ] Build locally: `cd services/website && bun run build` — verify `dist/` and `.ssr/` output
-- [ ] Run tests: `bun test` — all 64 tests pass
-- [ ] Run typecheck: `bun run typecheck` and `bun run typecheck:tsc` — clean
-- [ ] Review `git status` — only intended files staged, no `node_modules`/`dist`/`.ssr`
+- [x] DNS/SSL verified: domain resolves to Hostinger, valid Let's Encrypt certificate, HTTP→HTTPS 301
+- [x] Security headers/CSP verified live (served by `server.mjs`)
+- [x] Prerendered HTML covers all routes; unknown paths return the real `404.html` (verified live)
+- [x] Build locally: `cd services/website && bun run build` — verify `dist/` and `.ssr/` output
+- [x] Run tests: `bun test` — all 64 tests pass
+- [x] Run typecheck: `bun run typecheck` and `bun run typecheck:tsc` — clean
+- [x] Review `git status` — only intended files staged (including the committed `dist/`), no `node_modules`/`.ssr`
 
 ## 10. Rollback
 
@@ -167,10 +179,9 @@ Hostinger supports up to 2 rollbacks via the GitHub-connected deployment UI. Rol
 
 ## 11. Blockers
 
-- No Hostinger account/plan access or DNS credentials — actual plan capability check requires explicit approval
-- No production deployment or DNS change without explicit approval
-- `UMBA_GATEWAY_ORIGIN` requires a deployed UMBA Gateway; without it, Account/Console return 503
+- `UMBA_GATEWAY_ORIGIN` requires a deployed UMBA Gateway; without it, `/api/*` returns 503 `GATEWAY_NOT_CONFIGURED` and Account/Console show honest unavailability
 - No real provider API keys or production BackAI credentials for end-to-end verification
+- Content changes require regenerating and committing `dist/` because Hostinger's `Other` preset runs no build command
 
 ## 12. What is NOT deployed with this website
 

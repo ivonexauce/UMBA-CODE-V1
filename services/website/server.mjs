@@ -25,7 +25,7 @@ const MAX_PROXY_BODY = 4 * 1024 * 1024
 // triggered here when `dist/` is missing (e.g. after a fresh deploy).
 if (!existsSync(join(DIST_DIR, "index.html"))) {
   console.log("[umba-website] No build found at", DIST_DIR, ". Running 'bun run build'...")
-  execFileSync("bun", ["run", "build"], { stdio: "inherit", cwd: __dirname })
+  execFileSync("bun", ["--cwd", __dirname, "run", "build"], { stdio: "inherit" })
 }
 
 const MIME_TYPES = {

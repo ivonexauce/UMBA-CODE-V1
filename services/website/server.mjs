@@ -7,7 +7,7 @@
 // features work on this origin. No dependencies beyond Node.js 20+.
 
 import { createServer } from "node:http"
-import { execSync } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -25,7 +25,7 @@ const MAX_PROXY_BODY = 4 * 1024 * 1024
 // triggered here when `dist/` is missing (e.g. after a fresh deploy).
 if (!existsSync(join(DIST_DIR, "index.html"))) {
   console.log("[umba-website] No build found at", DIST_DIR, ". Running 'bun run build'...")
-  execSync("bun run build", { stdio: "inherit", cwd: __dirname })
+  execFileSync("bun", ["run", "build"], { stdio: "inherit", cwd: __dirname })
 }
 
 const MIME_TYPES = {

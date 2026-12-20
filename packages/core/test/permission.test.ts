@@ -1,18 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { Agent as SchemaAgent } from "@opencode/schema/agent"
-import { Permission } from "@opencode/core/permission"
 import { Cause, Deferred, Effect, Fiber, Layer, Schema } from "effect"
-import { testEffect } from "./lib/effect"
-
-test("default agent permissions require approval for shell execution and external directories", () => {
-  const info = SchemaAgent.Info.default(SchemaAgent.ID.make("build"))
-  const policy = Permission.Policy.fromRules(info.permissions)
-  expect(Permission.Policy.evaluate(policy, "shell", "rm -rf /").effect).toBe("ask")
-  expect(Permission.Policy.evaluate(policy, "shell", "git status").effect).toBe("ask")
-  expect(Permission.Policy.evaluate(policy, "external_directory", "/etc/*").effect).toBe("ask")
-  expect(Permission.Policy.evaluate(policy, "read", "src/index.ts").effect).toBe("allow")
-})
 import { Agent } from "@opencode/core/agent"
+import { Agent as SchemaAgent } from "@opencode/schema/agent"
 import { Config } from "@opencode/core/config"
 import { Database } from "@opencode/core/database/database"
 import { Document, Info } from "@opencode/schema/config"
@@ -42,6 +31,15 @@ import { eq } from "drizzle-orm"
 import { location } from "./fixture/location"
 import { makeWorker } from "./fixture/machine-worker"
 import { testEffect } from "./lib/effect"
+
+test("default agent permissions require approval for shell execution and external directories", () => {
+  const info = SchemaAgent.Info.default(SchemaAgent.ID.make("build"))
+  const policy = Permission.Policy.fromRules(info.permissions)
+  expect(Permission.Policy.evaluate(policy, "shell", "rm -rf /").effect).toBe("ask")
+  expect(Permission.Policy.evaluate(policy, "shell", "git status").effect).toBe("ask")
+  expect(Permission.Policy.evaluate(policy, "external_directory", "/etc/*").effect).toBe("ask")
+  expect(Permission.Policy.evaluate(policy, "read", "src/index.ts").effect).toBe("allow")
+})
 
 const current = Layer.succeed(
   Location.Service,

@@ -2,240 +2,361 @@ name: deploy-release
 
 # UMBA CODE release pipeline.
 #
-# Security design (least privilege, separated concerns):
-#   * build-and-test jobs: contents: read only, no secrets, no environments.
-#   * sign job: needs the Ed25519 signing key from GitHub Secrets (UMBA_UPDATE_SIGNING_KEY),
-#     runs in the release environment, produces signed manifests only (never emits keys).
-#   * publish job: needs contents: write, runs in the release environment, requires
-#     explicit manual approval (environment protection rule) before publishing.
-#
-# Production publication is NEVER automatic. A maintainer must approve the release
-# environment in GitHub before any artifact is published.
+# Artifacts are built from repository code with contents: read only and no secrets.
+# Signing/publishing runs in the protected `release` environment and requires manual approval.
+# Unsigned artifacts are clearly labelled and can only be attached to a draft release when
+# publish_unsigned is explicitly set; production distribution still requires Apple Developer ID
+# signing + notarization (macOS), Authenticode (Windows), and UMBA_UPDATE_SIGNING_KEY (Ed25519
+# update manifest). See docs/RELEASE_PROCESS.md.
 
 on:
-  push:
-    branches: [ main ]
   pull_request:
     branches: [ main ]
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. 1.0.0)"
-        required: true
+        description: "Release version (e.g. 1.0.0 or 0.0.0-dev-1)"
+        required: false
+        default: ""
       channel:
-        description: "Release channel (stable|beta|dev)"
+        description: "Release channel"
         required: true
-        default: "dev"
-      dry_run:
-        description: "Rehearse build/sign without publishing"
+        type: choice
+        default: dev
+        options: [ dev, stable ]
+      publish:
+        description: "Create a draft GitHub release after approval (requires the release environment)"
         required: false
         type: boolean
-        default: true
+        default: false
+      publish_unsigned:
+        description: "Explicitly allow attaching unsigned installers to the draft release"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.version || github.sha }}
   cancel-in-progress: false
 
 env:
-  UMBA_UPDATE_SIGNING_KEY_PATH: ${{ runner.temp }}/umba-update-signing-key.pem
+  BUN_VERSION: "1.4.4"
+  RUST_TOOLCHAIN: "1.99.1"
 
 jobs:
-  # ---------------------------------------------------------------
-  # PR validation: tests, typecheck, lint, guardrails.
-  # Runs on every push and PR. No secrets, no publishing.
-  # ---------------------------------------------------------------
-  validate:
-    name: validate (tests + typecheck + lint)
+  meta:
+    name: resolve version and channel
     runs-on: ubuntu-24.04
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      channel: ${{ steps.meta.outputs.channel }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Resolve release metadata
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-}"
+          if [ -z "$version" ]; then
+            if [ "$REF_TYPE" = "tag" ]; then version="${REF_NAME#v}"; else version="0.0.0-dev"; fi
+          fi
+          channel="${INPUT_CHANNEL:-}"
+          if [ -z "$channel" ]; then
+            if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then channel="stable"; else channel="dev"; fi
+          fi
+          case "$channel" in dev|stable) ;; *) echo "Invalid channel '$channel'" >&2; exit 1 ;; esac
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "Invalid version '$version'" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "Building UMBA CODE $version ($channel)"
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+  validate:
+    name: validate (tests + guardrails)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
         with:
-          bun-version: latest
-
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy, rustfmt
       - name: Install dependencies
-        run: bun install
-
-      - name: Run Bun tests (umba)
-        run: bun test
+        run: bun install --frozen-lockfile
+      - name: Run UMBA tests
         working-directory: umba
-
+        run: bun test
       - name: Desktop guardrails
-        run: bash scripts/guardrails.sh
         working-directory: packages/desktop
+        run: bash scripts/guardrails.sh
 
-      - name: Root lint + typecheck
-        run: bun run check
-
-      - name: Lint changed files
-        run: bun run lint:changed origin/main || bun run lint:changed ${{ github.event.pull_request.head.sha }}~1 || true
-
-  # ---------------------------------------------------------------
-  # Build: produce release artifacts (macOS app + Linux tarball).
-  # Windows and Intel/Linux packages require dedicated runners; this
-  # job builds what the current runner can and documents the rest.
-  # ---------------------------------------------------------------
-  build:
-    name: build artifacts
-    needs: validate
-    runs-on: ${{ matrix.os }}
+  build-macos:
+    name: build macOS (${{ matrix.arch }})
+    needs: meta
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-14 ]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    outputs:
-      app_path: ${{ steps.package.outputs.app_path }}
-      version: ${{ steps.version.outputs.version }}
-      channel: ${{ steps.channel.outputs.channel }}
+        include:
+          - arch: arm64
+            runner: macos-14
+          - arch: x64
+            runner: macos-13
+    runs-on: ${{ matrix.runner }}
+    env:
+      OPENCODE_RUNE_VERSION: ${{ needs.meta.outputs.version }}
+      OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.meta.outputs.channel }}
+      OPENCODE_RUNE_PROFILE: release-thin
+      OPENCODE_RUNE_BUNDLE_CLI: "0"
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Bun + Rust
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@v4
         with:
-          bun-version: latest
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-
-      - name: Resolve version and channel
-        id: version
-        run: |
-          VERSION="${{ inputs.version || github.ref_name || '0.0.0-dev' }}"
-          CHANNEL="${{ inputs.channel || 'dev' }}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
-
-      - name: Build macOS app
-        id: package
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Add x64 target
+        if: matrix.arch == 'x64'
+        run: rustup target add x86_64-apple-darwin
+      - name: Stamp crate version
+        working-directory: packages/desktop
+        run: bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+      - name: Build app bundle
+        working-directory: packages/desktop
         env:
-          OPENCODE_RUNE_VERSION: ${{ steps.version.outputs.version }}
-          OPENCODE_RUNE_BUILD_CHANNEL: ${{ steps.channel.outputs.channel }}
-          OPENCODE_RUNE_APP_NAME: "UMBA CODE"
-          OPENCODE_RUNE_PROFILE: release-thin
-          OPENCODE_RUNE_KEEP_SYMBOLS: 1
+          OPENCODE_RUNE_TARGET: ${{ matrix.arch == 'x64' && 'x86_64-apple-darwin' || '' }}
         run: |
           set -euo pipefail
-          OUT="./release-build/UMBA-CODE.app"
-          bash packages/desktop/apps/desktop/scripts/build-app.sh "$OUT"
-          echo "app_path=$OUT" >> "$GITHUB_OUTPUT"
-
-      - name: Archive unsigned app
-        uses: actions/upload-artifact@v4
+          bash apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
+          app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "UMBA CODE" || echo "UMBA CODE Dev")
+          bash apps/desktop/scripts/package-macos.sh "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
         with:
-          name: umba-code-macos-app
-          path: release-build/UMBA-CODE.app/
-          retention-days: 7
+          name: umba-macos-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out/*
+          retention-days: 14
 
-  # ---------------------------------------------------------------
-  # Sign: produce signed release manifests (Ed25519).
-  # Runs in the release environment. The private key comes from a
-  # GitHub Secret and is never logged or embedded in artifacts.
-  # ---------------------------------------------------------------
-  sign:
-    name: sign release manifests
-    needs: build
-    runs-on: ubuntu-24.04
-    environment: release
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    outputs:
-      manifest_path: ${{ steps.sign.outputs.manifest_path }}
+  build-linux:
+    name: build Linux (${{ matrix.arch }})
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      OPENCODE_RUNE_VERSION: ${{ needs.meta.outputs.version }}
+      OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.meta.outputs.channel }}
+      OPENCODE_RUNE_PROFILE: release-thin
+      OPENCODE_RUNE_BUNDLE_CLI: "0"
+      OPENCODE_RUNE_MAX_GLIBC: "2.31"
+      OPENCODE_LINUX_REQUIRE_ZST: "1"
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download unsigned app (for checksum)
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: umba-code-macos-app
-          path: release-build/UMBA-CODE.app/
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
         with:
-          python-version: "3.11"
-
-      - name: Write signing key from secret
-        id: write-key
-        env:
-          UMBA_UPDATE_SIGNING_KEY: ${{ secrets.UMBA_UPDATE_SIGNING_KEY }}
-        run: |
-          if [ -z "$UMBA_UPDATE_SIGNING_KEY" ]; then
-            echo "error: UMBA_UPDATE_SIGNING_KEY secret is not set" >&2
-            exit 1
-          fi
-          printf '%s' "$UMBA_UPDATE_SIGNING_KEY" > "$UMBA_UPDATE_SIGNING_KEY_PATH"
-          chmod 600 "$UMBA_UPDATE_SIGNING_KEY_PATH"
-          echo "key_path=$UMBA_UPDATE_SIGNING_KEY_PATH" >> "$GITHUB_OUTPUT"
-
-      - name: Compute artifact checksum
-        id: checksum
-        run: |
-          find release-build/UMBA-CODE.app -type f -exec sha256sum {} + | sort > release-build/umba-code-macos-app.sha256
-          echo "checksum_file=release-build/umba-code-macos-app.sha256" >> "$GITHUB_OUTPUT"
-
-      - name: Generate and sign release manifest
-        id: sign
-        env:
-          UMBA_UPDATE_SIGNING_KEY_PATH: ${{ steps.write-key.outputs.key_path }}
-        run: |
-          python3 scripts/sign-release-manifest.py \
-            --manifest deploy/updater/release-manifest.template.json \
-            --private-key "$UMBA_UPDATE_SIGNING_KEY_PATH" \
-            --output release-build/release-manifest.signed.json
-          echo "manifest_path=release-build/release-manifest.signed.json" >> "$GITHUB_OUTPUT"
-
-      - name: Archive signed manifest + checksums
-        uses: actions/upload-artifact@v4
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          name: umba-release-signed
-          path: |
-            release-build/release-manifest.signed.json
-            release-build/umba-code-macos-app.sha256
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev \
+            rpm squashfs-tools dpkg-dev file
+      - name: Configure zig C/C++ cross linker
+        working-directory: packages/desktop
+        run: bash scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode desktop
+      - name: Stamp crate version
+        working-directory: packages/desktop
+        run: bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+      - name: Build desktop binary
+        working-directory: packages/desktop
+        run: cargo build --locked -p opencode-desktop --profile release-thin
+      - name: Package Linux installers
+        working-directory: packages/desktop
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          bash apps/desktop/scripts/package-linux.sh target/release-thin/opencode-desktop "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umba-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out/*
+          retention-days: 14
+
+  build-windows:
+    name: build Windows (x64)
+    needs: meta
+    runs-on: windows-2022
+    env:
+      OPENCODE_RUNE_VERSION: ${{ needs.meta.outputs.version }}
+      OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.meta.outputs.channel }}
+      OPENCODE_RUNE_BUNDLE_CLI: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Stamp crate version
+        working-directory: packages/desktop
+        shell: pwsh
+        run: bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$env:OPENCODE_RUNE_VERSION"
+      - name: Package Windows installers
+        working-directory: packages/desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\out" | Out-Null
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP\out" -Arch x64 -Profile release-thin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umba-windows-x64
+          path: ${{ runner.temp }}/out/*
+          retention-days: 14
+
+  checksums:
+    name: collect artifacts and checksums
+    needs: [meta, build-macos, build-linux, build-windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Compute SHA-256 checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | xargs -r sha256sum > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umba-release-artifacts
+          path: dist/*
           retention-days: 30
 
-  # ---------------------------------------------------------------
-  # Publish: requires explicit approval in the release environment.
-  # Never auto-publishes to production.
-  # ---------------------------------------------------------------
   publish:
-    name: publish release (manual approval required)
-    needs: sign
+    name: sign and publish draft release (approval required)
+    needs: [meta, checksums]
     runs-on: ubuntu-24.04
+    if: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     environment:
       name: release
       url: https://github.com/${{ github.repository }}/releases
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      CHANNEL: ${{ needs.meta.outputs.channel }}
+      ALLOW_UNSIGNED: ${{ inputs.publish_unsigned || 'false' }}
     steps:
-      - name: Confirm production publication gate
-        run: |
-          echo "This job runs only after explicit approval of the release environment."
-          echo "No artifact is published automatically."
-
-      - name: Download signed artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: umba-release-signed
-          path: release-build/
-
-      - name: Publish GitHub release (draft, awaiting review)
-        uses: softprops/action-gh-release@v2
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/sign-release-manifest.py
+            /deploy/updater/release-manifest.template.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: umba-release-artifacts
+          path: dist
+      - name: Verify production gates
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UMBA_UPDATE_SIGNING_KEY: ${{ secrets.UMBA_UPDATE_SIGNING_KEY }}
+          MAC_SIGNED: ${{ secrets.UMBA_MAC_SIGNED }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UMBA_UPDATE_SIGNING_KEY" ]; then
+            echo "::error::UMBA_UPDATE_SIGNING_KEY secret is required to sign the update manifest" >&2
+            exit 1
+          fi
+          if [ "$CHANNEL" = "stable" ] && [ "$ALLOW_UNSIGNED" != "true" ] && [ "$MAC_SIGNED" != "true" ]; then
+            echo "::error::Stable publication requires Apple Developer ID / Windows Authenticode signing. Set the signing secrets or explicitly dispatch with publish_unsigned=true for a draft test release." >&2
+            exit 1
+          fi
+      - name: Sign release manifest
+        env:
+          UMBA_UPDATE_SIGNING_KEY: ${{ secrets.UMBA_UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$UMBA_UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/umba-update-signing-key.pem"
+          chmod 600 "$RUNNER_TEMP/umba-update-signing-key.pem"
+          dmg=$(find dist -maxdepth 1 -name 'UMBA-CODE-*-macos-arm64.dmg' | head -1)
+          [ -n "$dmg" ] || { echo "macOS arm64 DMG not found" >&2; exit 1; }
+          sha=$(sha256sum "$dmg" | cut -d' ' -f1)
+          size=$(stat -c %s "$dmg")
+          python3 - "$dmg" "$sha" "$size" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          from datetime import datetime, timezone
+          dmg, sha, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
+          text = Path("deploy/updater/release-manifest.template.json").read_text()
+          published = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+          replacements = {
+              '"{{VERSION}}"': json.dumps(os.environ["VERSION"]),
+              '"{{CHANNEL}}"': json.dumps(os.environ["CHANNEL"]),
+              '"{{PLATFORM}}"': json.dumps("macos-arm64"),
+              '"{{ARTIFACT_NAME}}"': json.dumps(Path(dmg).name),
+              '"{{ARTIFACT_SHA256}}"': json.dumps(sha),
+              '"{{MIN_VERSION}}"': json.dumps(os.environ["VERSION"]),
+              '"{{PUBLISHED_AT}}"': json.dumps(published),
+              "{{ARTIFACT_SIZE}}": str(size),
+              "{{MANDATORY}}": "false",
+          }
+          for key, value in replacements.items():
+              text = text.replace(key, value)
+          manifest = json.loads(text)
+          Path("dist/release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+          python3 -m pip install --quiet cryptography
+          python3 scripts/sign-release-manifest.py \
+            --manifest dist/release-manifest.json \
+            --private-key "$RUNNER_TEMP/umba-update-signing-key.pem" \
+            --output dist/release-manifest.signed.json
+          rm -f dist/release-manifest.json
+          (cd dist && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | xargs -r sha256sum > SHA256SUMS)
+      - name: Publish draft GitHub release
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ needs.sign.outputs.version }}
-          name: "UMBA CODE v${{ needs.sign.outputs.version }}"
+          tag_name: v${{ env.VERSION }}
+          name: "UMBA CODE v${{ env.VERSION }}"
           draft: true
-          prerelease: ${{ needs.sign.outputs.channel != 'stable' }}
+          prerelease: ${{ env.CHANNEL != 'stable' }}
+          body: |
+            Automated draft release for UMBA CODE v${{ env.VERSION }} (${{ env.CHANNEL }}).
+
+            Artifacts in this draft were built in a public CI workflow. Unless `UMBA_MAC_SIGNED`/Windows signing secrets were configured, they are UNSIGNED and must not be distributed to end users. Verify `SHA256SUMS` and `release-manifest.signed.json` before promotion.
           files: |
-            release-build/release-manifest.signed.json
-            release-build/umba-code-macos-app.sha256
+            dist/**

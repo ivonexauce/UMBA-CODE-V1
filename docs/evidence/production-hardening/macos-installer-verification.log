@@ -1,0 +1,25 @@
+# macOS installer verification 2026-12-20T17:28:11Z
+## SHA-256
+UMBA-CODE-0.0.0-phase3-macos-arm64.dmg: OK
+UMBA-CODE-0.0.0-phase3-macos-arm64.zip: OK
+## DMG contents
+total 8
+drwxr-xr-x@   4 umbaconsultingengineers  staff    204 Dec 20 22:57 .
+drwx------@ 967 umbaconsultingengineers  staff  30944 Dec 20 22:58 ..
+lrwxr-xr-x@   1 umbaconsultingengineers  staff     13 Dec 20 22:57 Applications -> /Applications
+drwxr-xr-x@   3 umbaconsultingengineers  staff    102 Dec 19 22:01 UMBA CODE.app
+## Install from DMG (copy to temp Applications dir)
+--validated:/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-install-verify.Ig6lD6/UMBA CODE.app/Contents/Frameworks/Squirrel.framework/Versions/Current/.
+/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T//umba-install-verify.Ig6lD6/UMBA CODE.app: valid on disk
+/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T//umba-install-verify.Ig6lD6/UMBA CODE.app: satisfies its Designated Requirement
+Identifier=ai.opencode.desktop.dev
+Signature=adhoc
+TeamIdentifier=not set
+opencode-rune 0.0.0-phase3 (dev)
+## Launch copied app for 5s against unreachable local server
+process alive after 5s (pid 36401)
+updater: off (no signed UMBA update feed configured (debug builds may set OPENCODE_RUNE_UPDATE_FEED))
+## ZIP extraction
+zip app codesign valid
+opencode-rune 0.0.0-phase3 (dev)
+RESULT: PASS (unsigned/ad-hoc arm64 development artifact; not notarized)

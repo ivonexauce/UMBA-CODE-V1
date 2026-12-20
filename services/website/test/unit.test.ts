@@ -17,10 +17,14 @@ import {
   assetFormat,
   assetKind,
   assetPlatform,
+  architectureLabel,
+  detectArchitecture,
   detectOperatingSystem,
+  normalizeArchitecture,
   parseGithubReleases,
   primaryAssetsForPlatform,
   releaseForOperatingSystem,
+  sortAssetsForDevice,
   verificationAssets,
 } from "../src/lib/releases"
 import { formatBytes, formatDateLabel, normalizePath, splitHash } from "../src/lib/format"
@@ -89,6 +93,42 @@ describe("releases parsing", () => {
     expect(detectOperatingSystem({ platform: "Linux x86_64", userAgent: "Mozilla/5.0 (X11; Linux x86_64)" })).toBe("linux")
     expect(detectOperatingSystem({ platform: "FreeBSD", userAgent: "Custom" })).toBe("unknown")
     expect(detectOperatingSystem({ userAgentDataPlatform: "macOS", platform: "Linux", userAgent: "" })).toBe("macos")
+  })
+
+  test("detects CPU architecture from normalized tokens, UA hints and user agents", () => {
+    expect(normalizeArchitecture(" aarch64 ")).toBe("arm64")
+    expect(normalizeArchitecture("AMD64")).toBe("x64")
+    expect(normalizeArchitecture("i686")).toBe("x86")
+    expect(normalizeArchitecture("armv7l")).toBe("unknown")
+    expect(normalizeArchitecture("armhf")).toBe("arm")
+    expect(normalizeArchitecture("")).toBe("unknown")
+    expect(detectArchitecture({ architecture: "arm" })).toBe("arm")
+    expect(detectArchitecture({ architecture: "arm64" })).toBe("arm64")
+    expect(detectArchitecture({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36" })).toBe("unknown")
+    expect(detectArchitecture({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36" })).toBe("x64")
+    expect(detectArchitecture({ userAgent: "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36" })).toBe("arm64")
+    expect(detectArchitecture({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" })).toBe("x64")
+    expect(architectureLabel("arm64")).toBe("arm64")
+    expect(architectureLabel("unknown")).toBe("architecture unknown")
+  })
+
+  test("orders matching OS and architecture artifacts first without hiding other platforms", () => {
+    const stable = parseGithubReleases(GITHUB_FIXTURE).find((release) => release.tag === "v1.2.0")!
+    const macAssets = releaseForOperatingSystem(stable, "macos")
+    expect(sortAssetsForDevice(macAssets, "macos", "arm64").map((asset) => asset.name)).toEqual([
+      "umba-code_1.2.0_aarch64.dmg",
+      "umba-code_1.2.0_checksums.txt",
+      "umba-code_1.2.0_amd64.deb.sig",
+    ])
+    const linuxAssets = releaseForOperatingSystem(stable, "linux")
+    expect(sortAssetsForDevice(linuxAssets, "linux", "arm64").map((asset) => asset.name)).toEqual([
+      "umba-code-linux-aarch64.tar.gz",
+      "umba-code_1.2.0_amd64.AppImage",
+      "umba-code_1.2.0_amd64.deb",
+      "umba-code_1.2.0_checksums.txt",
+      "umba-code_1.2.0_amd64.deb.sig",
+    ])
+    expect(sortAssetsForDevice(stable.assets, "unknown", "unknown")).toBe(stable.assets)
   })
 
   test("classifies asset names for platform, architecture, format and kind", () => {

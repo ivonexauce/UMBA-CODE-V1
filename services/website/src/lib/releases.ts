@@ -1,5 +1,6 @@
 export type OperatingSystem = "macos" | "windows" | "linux" | "unknown"
 export type PlatformFilter = "detected" | "macos" | "windows" | "linux"
+export type Architecture = "arm64" | "x64" | "x86" | "arm" | "unknown"
 
 export interface ReleaseAsset {
   name: string
@@ -68,6 +69,89 @@ export function browserOperatingSystem(): OperatingSystem {
     userAgent: nav.userAgent,
     userAgentDataPlatform: nav.userAgentData?.platform,
   })
+}
+
+export function normalizeArchitecture(raw?: string): Architecture {
+  const value = (raw ?? "").trim().toLowerCase()
+  if (value === "arm64" || value === "aarch64" || value === "armv8") return "arm64"
+  if (value === "x64" || value === "x86_64" || value === "amd64") return "x64"
+  if (value === "x86" || value === "i386" || value === "i686") return "x86"
+  if (value === "arm" || value === "armv7" || value === "armhf") return "arm"
+  return "unknown"
+}
+
+export function detectArchitecture(input: { architecture?: string; userAgent?: string; platform?: string }): Architecture {
+  const explicit = normalizeArchitecture(input.architecture)
+  if (explicit !== "unknown") return explicit
+  const ua = (input.userAgent ?? "").toLowerCase()
+  if (/\b(?:aarch64|arm64|armv8)\b/.test(ua)) return "arm64"
+  if (/\b(?:x86_64|amd64|win64|x64)\b/.test(ua)) return "x64"
+  if (/\b(?:i686|i386|x86)\b/.test(ua)) return "x86"
+  if (/\b(?:armv7|armhf)\b/.test(ua)) return "arm"
+  return "unknown"
+}
+
+export function browserArchitecture(): Architecture {
+  if (typeof navigator === "undefined") return "unknown"
+  const nav = navigator as Navigator & { userAgentData?: { architecture?: string } }
+  return detectArchitecture({
+    architecture: nav.userAgentData?.architecture,
+    userAgent: nav.userAgent,
+    platform: nav.platform,
+  })
+}
+
+/** Prefer User-Agent Client Hints high-entropy architecture when the browser exposes it. */
+export async function browserArchitectureHighEntropy(): Promise<Architecture> {
+  const fallback = browserArchitecture()
+  if (typeof navigator === "undefined") return fallback
+  const nav = navigator as Navigator & {
+    userAgentData?: {
+      getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string; bitness?: string }>
+    }
+  }
+  if (typeof nav.userAgentData?.getHighEntropyValues !== "function") return fallback
+  try {
+    const values = await nav.userAgentData.getHighEntropyValues(["architecture", "bitness"])
+    if (values.bitness === "64" && values.architecture === "arm") return "arm64"
+    if (values.bitness === "64" && values.architecture === "x86") return "x64"
+    const detected = normalizeArchitecture(values.architecture)
+    return detected !== "unknown" ? detected : fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function architectureLabel(architecture: Architecture): string {
+  switch (architecture) {
+    case "arm64":
+      return "arm64"
+    case "x64":
+      return "x64"
+    case "x86":
+      return "x86"
+    case "arm":
+      return "arm"
+    default:
+      return "architecture unknown"
+  }
+}
+
+/** Put assets matching the detected OS/architecture first without hiding other platforms. */
+export function sortAssetsForDevice(assets: ReleaseAsset[], os: OperatingSystem, architecture: Architecture): ReleaseAsset[] {
+  if (os === "unknown" && architecture === "unknown") return assets
+  const rank = (asset: ReleaseAsset): number => {
+    const osMatch = os === "unknown" || asset.platform === os || asset.platform === "any"
+    const archMatch = architecture === "unknown" || asset.architecture === architecture
+    if (osMatch && archMatch && asset.architecture !== "unspecified") return 0
+    if (osMatch && archMatch) return 1
+    if (osMatch) return 2
+    return 3
+  }
+  return assets
+    .map((asset, index) => ({ asset, index, rank: rank(asset) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((item) => item.asset)
 }
 
 export function osLabel(os: OperatingSystem | PlatformFilter): string {

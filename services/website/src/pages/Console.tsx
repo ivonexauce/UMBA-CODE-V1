@@ -543,8 +543,9 @@ function OverviewSection() {
             tenant.
           </li>
           <li>
-            <Icon name="alert" size={15} /> No usage-history, token-count or billing aggregation endpoint exists; the <Link to="/console/usage">Usage</Link>{" "}
-            page states this explicitly.
+            <Icon name="alert" size={15} /> Organizations, teams, members and RBAC endpoints do not exist in this gateway — tenancy is the UMBA Account
+            tenant. <code className="inline-code">GET /api/umba/usage</code> exists, but this website console does not render it yet; the{" "}
+            <Link to="/console/usage">Usage</Link> page states this explicitly.
           </li>
           <li>
             <Icon name="alert" size={15} /> No project deletion, rename or sharing endpoint exists, and workspaces cannot be renamed or deleted here.
@@ -941,10 +942,10 @@ function ApiKeysSection() {
 function UsageSection() {
   return (
     <div className="console-section">
-      <StatePanel tone="neutral" icon="usage" title="Usage history is not available in this gateway build">
+      <StatePanel tone="neutral" icon="usage" title="Usage is not rendered in this console build">
         <p>
-          This gateway exposes no usage-history, token-count, request-log or billing aggregation endpoint. Platform request counts, token totals and
-          spend cannot be displayed here, and this page shows no estimated or placeholder analytics.
+          The gateway exposes <code className="inline-code">GET /api/umba/usage</code> with gateway-observed counters and real BackAI billing meters when
+          available, but this website console does not call or chart that endpoint yet. It shows no estimated or placeholder analytics.
         </p>
       </StatePanel>
 
@@ -955,11 +956,11 @@ function UsageSection() {
               <h2>Platform usage (UMBA Gateway)</h2>
               <p className="small-note">Requests routed through your self-hosted gateway deployment</p>
             </div>
-            <Badge tone="neutral">Unavailable — no endpoint</Badge>
+            <Badge tone="neutral">Unavailable — not rendered here</Badge>
           </div>
           <p>
-            There is no <code className="inline-code">/api/umba/*</code> usage or billing endpoint in this gateway version, so the console cannot chart
-            requests, tokens, costs or model usage over time.
+            The gateway endpoint exists, but this console has no usage or billing view wired to it, so it cannot chart requests, tokens, costs or model
+            usage over time.
           </p>
           <ul className="check-list">
             <li>
@@ -1026,9 +1027,11 @@ function UsageSection() {
               <tr>
                 <td>Platform request or token history</td>
                 <td>
-                  <Badge tone="neutral">Unavailable</Badge>
+                  <Badge tone="neutral">Not rendered here</Badge>
                 </td>
-                <td>No usage-history endpoint exists in this gateway build</td>
+                <td>
+                  Gateway endpoint exists (<code className="inline-code">GET /api/umba/usage</code>), not wired to this console yet
+                </td>
               </tr>
               <tr>
                 <td>Aggregated platform spend or cost report</td>

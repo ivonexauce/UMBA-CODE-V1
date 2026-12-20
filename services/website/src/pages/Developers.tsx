@@ -214,19 +214,21 @@ export function DevelopersPage() {
                   tenant.
                 </li>
                 <li>
-                  <Icon name="alert" size={15} /> No usage-history or billing aggregation endpoint exists; the console's Usage page states this
-                  explicitly.
+                  <Icon name="alert" size={15} /> Organization, team, member and RBAC endpoints do not exist in the gateway — tenancy is the UMBA Account
+                  tenant. <code className="inline-code">GET /api/umba/usage</code> exists, but this website console does not render it yet.
                 </li>
                 <li>
                   <Icon name="alert" size={15} /> No project deletion, rename or member-sharing endpoint exists.
                 </li>
                 <li>
-                  <Icon name="alert" size={15} /> No CORS headers are emitted. No general rate limiter exists on /api/umba/*; only desktop-auth public
-                  routes have an in-memory 240 requests / 60 seconds throttle per client key on one gateway instance.
+                  <Icon name="alert" size={15} /> No CORS headers are emitted. Process-local fixed-window rate limits protect desktop-auth (240/min),
+                  /api/auth/* (120/min) and /api/umba/* (600/min plus per-tenant) with Retry-After headers; single instance only, not a distributed limiter
+                  or WAF.
                 </li>
                 <li>
-                  <Icon name="alert" size={15} /> No audit-log export, metrics or tracing endpoints exist. Cookie-authenticated API CSRF was not
-                  independently tested and no custom CSRF token is implemented.
+                  <Icon name="alert" size={15} /> Cookie-authenticated mutations require exact same-origin Origin headers and bearer tokens never fall
+                  back to cookies. There is no per-session CSRF token and no independent penetration test. Local JSONL audit logging (mode 0600),
+                  /healthz, /readyz and token-gated /metrics exist; log/metric shipping, tracing and alerting are not configured.
                 </li>
               </ul>
               <div className="inline-actions">

@@ -4,11 +4,16 @@ import { Badge, Callout, CodeBlock, PageHero, StatePanel } from "../components/u
 import { Icon } from "../components/Icon"
 import { RELEASES_API_URL, RELEASES_URL, REPO_URL, SITE_UPDATED_LABEL } from "../data/site"
 import {
+  architectureLabel,
+  browserArchitecture,
+  browserArchitectureHighEntropy,
   browserOperatingSystem,
   parseGithubReleases,
   primaryAssetsForPlatform,
   releaseForOperatingSystem,
+  sortAssetsForDevice,
   verificationAssets,
+  type Architecture,
   type OperatingSystem,
   type PlatformFilter,
   type ReleaseAsset,
@@ -136,10 +141,14 @@ function AssetTable({ assets }: { assets: ReleaseAsset[] }) {
   )
 }
 
-function ReleaseDetails({ release, initialOs }: { release: ReleaseInfo; initialOs: OperatingSystem }) {
+function ReleaseDetails({ release, initialOs, initialArch }: { release: ReleaseInfo; initialOs: OperatingSystem; initialArch: Architecture }) {
   const [filter, setFilter] = useState<PlatformFilter>("detected")
   const effectiveOs: OperatingSystem | "all" = filter === "detected" ? (initialOs === "unknown" ? "all" : initialOs) : filter
-  const visible = releaseForOperatingSystem(release, effectiveOs)
+  const visible = sortAssetsForDevice(
+    releaseForOperatingSystem(release, effectiveOs),
+    effectiveOs === "all" ? "unknown" : effectiveOs,
+    filter === "detected" ? initialArch : "unknown",
+  )
   const verification = verificationAssets(release)
   const published = release.publishedAt ? formatDateLabel(release.publishedAt) : "Date not published"
 
@@ -173,6 +182,13 @@ function ReleaseDetails({ release, initialOs }: { release: ReleaseInfo; initialO
       </div>
       {filter === "detected" && initialOs === "unknown" ? (
         <p className="small-note">We could not detect your operating system, so all artifacts are shown. Choose a platform above to narrow the list.</p>
+      ) : null}
+      {filter === "detected" && initialOs !== "unknown" ? (
+        <p className="small-note">
+          Detected device: {initialOs === "macos" ? "macOS" : initialOs === "windows" ? "Windows" : "Linux"}
+          {initialArch !== "unknown" ? ` · ${architectureLabel(initialArch)}` : " · architecture not exposed by this browser"}. Matching artifacts are
+          listed first; other architectures remain visible so you can choose the correct download.
+        </p>
       ) : null}
 
       <AssetTable assets={visible} />
@@ -254,6 +270,7 @@ function ReleaseDetails({ release, initialOs }: { release: ReleaseInfo; initialO
 
 export function DownloadPage() {
   const [detectedOs, setDetectedOs] = useState<OperatingSystem>("unknown")
+  const [detectedArch, setDetectedArch] = useState<Architecture>("unknown")
   const [releases, setReleases] = useState<ReleaseInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
@@ -261,6 +278,14 @@ export function DownloadPage() {
 
   useEffect(() => {
     setDetectedOs(browserOperatingSystem())
+    setDetectedArch(browserArchitecture())
+    let cancelled = false
+    void browserArchitectureHighEntropy().then((architecture) => {
+      if (!cancelled) setDetectedArch(architecture)
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -320,7 +345,12 @@ export function DownloadPage() {
                   </div>
                   <p className="platform-formats">{platform.formats}</p>
                   <p>{platform.note}</p>
-                  {detectedOs === platform.os ? <p className="detected-note">Detected as your current operating system.</p> : null}
+                  {detectedOs === platform.os ? (
+                    <p className="detected-note">
+                      Detected as your current operating system
+                      {detectedArch !== "unknown" ? ` (${architectureLabel(detectedArch)})` : ""}.
+                    </p>
+                  ) : null}
                 </article>
               )
             })}
@@ -405,7 +435,7 @@ export function DownloadPage() {
                     ))}
                   </select>
                 </div>
-                {selected ? <ReleaseDetails key={selected.tag} release={selected} initialOs={detectedOs} /> : null}
+                {selected ? <ReleaseDetails key={selected.tag} release={selected} initialOs={detectedOs} initialArch={detectedArch} /> : null}
               </>
             )}
           </div>

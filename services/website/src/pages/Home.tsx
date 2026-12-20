@@ -417,12 +417,12 @@ export function HomePage() {
               </div>
             </div>
             <aside className="risk-card">
-              <h3>Known open risks (V1)</h3>
+              <h3>Known open risks (Phase 2)</h3>
               <ul>
-                <li>No custom CSRF token on cookie-authenticated gateway API routes; not independently penetration tested.</li>
-                <li>Observed engine runs auto-executed a shell tool without a pending permission prompt.</li>
-                <li>Gateway workspace engine keys are stored plaintext in SQLite (mode 0600).</li>
-                <li>TLS termination, backups/restore drills, WAF and monitoring are not executed in V1 verification.</li>
+                <li>No per-session CSRF token on cookie-authenticated gateway API routes; exact Origin enforcement is tested, but no independent penetration test has been performed.</li>
+                <li>Default agent permissions require approval for shell and external_directory; explicit user overrides and native OS prompts were not exercised end-to-end.</li>
+                <li>Workspace engine keys/passwords and provider secrets are encrypted at rest; key rotation is manual and backups deliberately exclude the key file.</li>
+                <li>TLS termination, deployed backups/restore drills, WAF and monitoring are not executed in production yet; no production gateway is deployed.</li>
               </ul>
               <ArrowLink to="/docs/security-privacy" className="text-link text-link-on-dark">
                 Full risk list

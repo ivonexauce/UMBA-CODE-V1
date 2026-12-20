@@ -45,7 +45,7 @@ const includedRows: [string, string, string, string][] = [
   ["Source code license", "MIT", "—", "OpenCode upstream notice preserved"],
   ["UMBA Account sign-up", "—", "Free; no card", "Requires a connected same-origin gateway"],
   ["Public installers", "—", "—", "No releases or tags published yet"],
-  ["Developer console", "—", "Included", "Requires UMBA Account + gateway; no usage-history API"],
+  ["Developer console", "—", "Included", "Requires UMBA Account + gateway; usage API exists, not rendered yet"],
   ["Workspace AI providers (BYOK)", "Your provider terms", "—", "Encrypted at rest on your gateway"],
   ["Model access", "Your deployment", "—", "BackAI catalog, operator extras and workspace providers"],
   ["Subscription billing on this website", "None", "None", "No Stripe checkout or paid plans configured"],
@@ -173,8 +173,8 @@ export function PricingPage() {
               <details className="faq-item">
                 <summary>Where do I see third-party AI costs?</summary>
                 <p>
-                  In your provider's own dashboard. The gateway's Usage page has no aggregated billing feed and says so explicitly instead of inventing
-                  analytics.
+                  In your provider's own dashboard. The gateway exposes <code className="inline-code">GET /api/umba/usage</code> for gateway counters and
+                  real BackAI billing meters when available, but this website console does not render it yet and never invents analytics.
                 </p>
               </details>
             </div>

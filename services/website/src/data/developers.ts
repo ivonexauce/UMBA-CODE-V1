@@ -94,6 +94,21 @@ export const apiGroups: ApiGroup[] = [
     ],
   },
   {
+    id: "usage",
+    title: "Usage",
+    description:
+      "Aggregates gateway-observed usage events (90-day retention) and proxies real BackAI billing meters when available. Reports available:false instead of inventing meters.",
+    endpoints: [
+      {
+        method: "GET",
+        path: "/api/umba/usage",
+        auth: "Session cookie or desktop bearer",
+        summary: "Read gateway-observed usage counters for the tenant and BackAI billing meters when the backend supplies them.",
+        response: "{ available: boolean, gateway: object, meters: object | null } (exact shape depends on BackAI billing availability)",
+      },
+    ],
+  },
+  {
     id: "api-keys",
     title: "Tenant API keys",
     description:
@@ -398,7 +413,7 @@ export const apiGroups: ApiGroup[] = [
     id: "desktop-auth",
     title: "Desktop authentication broker",
     description:
-      "Compatibility broker for UMBA CODE Desktop using PKCE S256 and opaque tokens. Public token/poll endpoints share an in-memory rate limit.",
+      "Compatibility broker for UMBA CODE Desktop using PKCE S256 and opaque tokens. Public token/poll routes use a process-local fixed-window rate limit (240 requests/min per client key).",
     endpoints: [
       {
         method: "GET",
@@ -506,7 +521,7 @@ export const errorCodes: { code: string; status: string; meaning: string }[] = [
   { code: "SAAS_UNAVAILABLE", status: "503", meaning: "BackAI backend unreachable or failed." },
   { code: "ENGINE_ERROR", status: "502", meaning: "Workspace engine returned an error status." },
   { code: "FILE_TOO_LARGE", status: "413", meaning: "File preview exceeds 2 MiB." },
-  { code: "RATE_LIMITED", status: "429", meaning: "Desktop-auth fixed-window throttle exceeded." },
+  { code: "RATE_LIMITED", status: "429", meaning: "Fixed-window rate limit exceeded; includes Retry-After and x-ratelimit-* headers." },
   { code: "INVALID_GRANT", status: "400 / 401", meaning: "Invalid, expired or reused PKCE grant or refresh token." },
   { code: "INTERNAL_ERROR", status: "500", meaning: "Unexpected gateway failure; details are logged server-side." },
 ]

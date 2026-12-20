@@ -186,9 +186,9 @@ describe("Developer Console overview and sections", () => {
       expect(document.body.textContent).toContain(FIXTURE_TENANT)
 
       await app.dom.mount("/console/usage")
-      await app.dom.waitForText("Usage history is not available in this gateway build")
+      await app.dom.waitForText("Usage is not rendered in this console build")
       const usage = document.body.textContent ?? ""
-      expect(usage).toContain("Unavailable — no endpoint")
+      expect(usage).toContain("Unavailable — not rendered here")
       expect(usage).toContain("Third-party provider usage")
       expect(usage).toContain("Outside this console")
       expect(usage).toContain("Unavailable")

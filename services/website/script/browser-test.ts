@@ -8,12 +8,17 @@
 //
 // Usage: bun run test:browser   (from services/website)
 
+import { existsSync } from "node:fs"
 import { chromium, type Browser, type Page, type BrowserContext, type Locator } from "playwright-core"
 import { startFixtureGateway, type FixtureGateway } from "../test/fixture-gateway"
 import { startWebsiteServer, type WebsiteServer } from "../test/helpers"
 
-const CHROME_PATH =
-  "/Users/umbaconsultingengineers/Library/Caches/ms-playwright/chromium-1217/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH,
+  "/Users/umbaconsultingengineers/Library/Caches/ms-playwright/chromium-1217/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+]
+const CHROME_PATH = CHROME_CANDIDATES.find((candidate) => candidate && existsSync(candidate))
 
 const EVIDENCE_DIR = new URL("../docs/evidence/website/", import.meta.url).pathname
 const VIEWPORTS = [
@@ -172,9 +177,9 @@ async function main(): Promise<void> {
 
       // Usage unavailable state.
       await page.goto(`${baseUrl}/console/usage`, { waitUntil: "networkidle" })
-      await waitForText(page, "Usage history is not available in this gateway build")
+      await waitForText(page, "Usage is not rendered in this console build")
       await screenshot(page, `${viewport.name}-console-usage`)
-      expectText(page, "Unavailable — no endpoint")
+      expectText(page, "Unavailable — not rendered here")
 
       // ── 7. API keys ──
       await page.goto(`${baseUrl}/console/api-keys`, { waitUntil: "networkidle" })

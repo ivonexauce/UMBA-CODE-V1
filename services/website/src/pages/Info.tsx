@@ -47,16 +47,17 @@ export function AboutPage() {
               <h2>What is verified — and what is not</h2>
               <ul className="check-list">
                 <li>
-                  <Icon name="check" size={15} /> Gateway tests, provider encryption/masking, desktop-auth broker and a local live auth flow were
-                  exercised with a mock LLM.
+                  <Icon name="check" size={15} /> Gateway tests cover provider encryption/masking, shell and external-directory default approvals,
+                  exact-Origin CSRF enforcement, PKCE desktop-auth, encrypted workspace credentials, rate limits, audit redaction, metrics and
+                  backup/restore; a local live auth flow was exercised with a mock LLM.
                 </li>
                 <li>
                   <Icon name="check" size={15} /> Desktop app compiled and rendered offscreen on macOS arm64; Rune desktop evidence screenshots are shown
                   on this site.
                 </li>
                 <li>
-                  <Icon name="alert" size={15} /> No signed installers, release feed, Windows/Linux desktop builds or interactive OS credential-store
-                  dialogs were verified.
+                  <Icon name="alert" size={15} /> No production-signed installers, update feed, interactive OS credential-store dialogs or deployed
+                  production BackAI/gateway origin were verified; no independent penetration test has been performed.
                 </li>
                 <li>
                   <Icon name="alert" size={15} /> BackAI is Beta/pre-alpha. Full-stack production deployment, TLS, backups, real third-party provider

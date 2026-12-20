@@ -137,8 +137,9 @@ export function FreeAIPage() {
               <div>
                 <h3>Check your provider dashboard for usage</h3>
                 <p>
-                  The gateway does not enforce third-party free-tier quotas for you, and its Usage page has no aggregated billing feed. Your provider
-                  account is the source of truth for usage and cost.
+                  The gateway does not enforce third-party free-tier quotas for you. It exposes <code className="inline-code">GET /api/umba/usage</code>{" "}
+                  with gateway counters and BackAI billing meters when available, but this website console does not render it yet. Your provider account
+                  remains the source of truth for usage and cost.
                 </p>
               </div>
             </li>

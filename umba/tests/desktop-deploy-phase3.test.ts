@@ -18,6 +18,13 @@ describe("Phase 3: Docker Compose production deployment (runtime)", () => {
       console.log("Docker not reachable; Compose prod render is a config-only check on this host.")
       return
     }
+    const backaiCompose = path.join(ROOT, ".umba/backai/docker-compose.yml")
+    try {
+      await Bun.file(backaiCompose).text()
+    } catch {
+      console.log(".umba/backai not present on this host; Compose prod render requires the pinned BackAI checkout.")
+      return
+    }
     const prodKey = Buffer.alloc(32, 5).toString("base64")
     const result = Bun.spawnSync({
       cmd: [

@@ -35,6 +35,11 @@ config:
   engineUidBase: "20000"
   defaultModel: ""
   extraModels: ""
+  apiRateLimitPerMinute: "600"
+  authRateLimitPerMinute: "120"
+  desktopAuthRateLimitPerMinute: "240"
+  auditLogPath: "/data/audit.jsonl"
+  # Keep UMBA_METRICS_TOKEN in existingSecret, never in values.yaml.
 
 # Name of an existing Secret containing sensitive gateway environment variables
 # (for example UMBA_PROVIDER_ENCRYPTION_KEY and UMBA_LLM_REMOTE_TOKEN). The

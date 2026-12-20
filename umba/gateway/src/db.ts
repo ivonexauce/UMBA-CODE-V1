@@ -137,6 +137,15 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS desktop_auth_tokens_session ON desktop_auth_tokens(session_id);
   CREATE INDEX IF NOT EXISTS desktop_auth_sessions_expiry ON desktop_auth_sessions(revoked_at, created_at);
+  CREATE TABLE IF NOT EXISTS gateway_usage_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id TEXT NOT NULL,
+    workspace_id TEXT,
+    kind TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    occurred_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS gateway_usage_tenant_time ON gateway_usage_events(tenant_id, occurred_at);
 `)
 for (const suffix of ["-wal", "-shm"]) {
   const file = `${dbPath}${suffix}`
@@ -489,6 +498,51 @@ export function setWorkspaceProviderActive(
     .query("UPDATE workspace_providers SET is_active = ?, updated_at = ? WHERE tenant_id = ? AND workspace_id = ? AND provider_id = ?")
     .run(isActive ? 1 : 0, Date.now(), tenantId, workspaceId, providerId)
   return (result.changes ?? 0) > 0
+}
+
+// ─── gateway usage ledger ────────────────────────────────────────────────────
+
+export interface UsageEventInput {
+  tenantId: string
+  workspaceId?: string
+  kind: string
+  quantity: number
+  occurredAt?: number
+}
+
+export interface UsageSummaryRow {
+  kind: string
+  quantity: number
+  events: number
+}
+
+/** Record a gateway-observed usage fact (request counts, prompt characters, etc.). */
+export function recordUsageEvent(input: UsageEventInput): void {
+  const quantity = Math.max(0, Math.trunc(input.quantity))
+  db.query(
+    "INSERT INTO gateway_usage_events (tenant_id, workspace_id, kind, quantity, occurred_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(
+    input.tenantId,
+    input.workspaceId ?? null,
+    input.kind.slice(0, 64),
+    quantity,
+    input.occurredAt ?? Date.now(),
+  )
+}
+
+/** Aggregate gateway-observed usage for one tenant since a timestamp. */
+export function usageSummary(tenantId: string, sinceMs: number): UsageSummaryRow[] {
+  return db
+    .query<UsageSummaryRow, [string, number]>(
+      "SELECT kind, SUM(quantity) AS quantity, COUNT(*) AS events FROM gateway_usage_events WHERE tenant_id = ? AND occurred_at >= ? GROUP BY kind ORDER BY kind ASC",
+    )
+    .all(tenantId, sinceMs)
+    .map((row) => ({ kind: row.kind, quantity: Number(row.quantity) || 0, events: Number(row.events) || 0 }))
+}
+
+export function deleteUsageBefore(cutoffMs: number): number {
+  const result = db.query("DELETE FROM gateway_usage_events WHERE occurred_at < ?").run(cutoffMs)
+  return result.changes ?? 0
 }
 
 

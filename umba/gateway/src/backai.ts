@@ -191,3 +191,26 @@ export async function meKeys(
   )
   return { status: response.status, body: await parseBody(response) }
 }
+
+/**
+ * Read per-tenant usage meters from BackAI's billing surface. The tenant is
+ * always supplied by the gateway from the authenticated identity, never from
+ * the caller. If BackAI has no billing provider configured it returns an empty
+ * meter set, which is surfaced as-is (not fabricated locally).
+ */
+export async function billingMeters(
+  cookie: string,
+  tenantId: string,
+  bucket: "month" | "day" = "month",
+): Promise<RawResult> {
+  const query = new URLSearchParams({ tenant: tenantId, bucket })
+  const response = await runtimeFetch(
+    `/api/v1/billing/meters?${query.toString()}`,
+    {
+      method: "GET",
+      headers: { cookie: sanitizeCookie(cookie), accept: "application/json" },
+    },
+    8000,
+  )
+  return { status: response.status, body: await parseBody(response) }
+}

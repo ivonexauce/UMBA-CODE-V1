@@ -1,10 +1,21 @@
 import { join } from "node:path"
 import { handleUmbaApi } from "./api"
+import { recordAudit } from "./audit"
 import { BackaiHttpError, runtimeHealthy, sanitizeCookie, whoami, type Identity } from "./backai"
 import { config, logError, logInfo, validateConfig } from "./config"
+import { secretEquals } from "./crypto"
+import { deleteUsageBefore } from "./db"
 import { bearerToken, createDesktopAuthService } from "./desktop-auth"
 import { stopAllEngines } from "./engine"
 import { errorResponse, HttpError, jsonResponse, readJson } from "./http"
+import { incrementCounter, renderMetrics, setGauge } from "./metrics"
+import {
+  FixedWindowRateLimiter,
+  rateLimitedResponse,
+  rateLimitHeaders,
+  withRateLimitHeaders,
+  type RateLimitDecision,
+} from "./ratelimit"
 
 const consoleDir = join(import.meta.dir, "..", "console")
 
@@ -241,20 +252,11 @@ ${brandHeader}
 
 const desktopAuth = createDesktopAuthService()
 
-// Lightweight fixed-window throttle for unauthenticated desktop-auth endpoints.
-const rateWindows = new Map<string, { count: number; resetAt: number }>()
-function rateLimit(key: string, max: number, windowMs: number): boolean {
-  const now = Date.now()
-  const current = rateWindows.get(key)
-  if (!current || current.resetAt <= now) {
-    if (rateWindows.size > 5000) rateWindows.clear()
-    rateWindows.set(key, { count: 1, resetAt: now + windowMs })
-    return true
-  }
-  if (current.count >= max) return false
-  current.count += 1
-  return true
-}
+// Process-local fixed-window limiters. V1 runs one gateway instance backed by
+// local SQLite, so limits are not coordinated across replicas.
+const desktopAuthLimiter = new FixedWindowRateLimiter()
+const authProxyLimiter = new FixedWindowRateLimiter()
+const apiLimiter = new FixedWindowRateLimiter()
 
 function clientKey(req: Request, remoteAddress?: string): string {
   if (config.trustProxy) {
@@ -270,6 +272,77 @@ function clientKey(req: Request, remoteAddress?: string): string {
     if (connecting) return connecting
   }
   return remoteAddress?.trim() || "local"
+}
+
+function isLoopbackClient(client: string): boolean {
+  return client === "local" || client === "127.0.0.1" || client === "::1" || client === "::ffff:127.0.0.1"
+}
+
+function routeClass(pathname: string): string {
+  if (pathname === "/healthz" || pathname === "/readyz" || pathname === "/api/umba/health") return "health"
+  if (pathname === "/metrics") return "metrics"
+  if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) return "auth_proxy"
+  if (pathname.startsWith("/api/desktop-auth/") || pathname.startsWith("/desktop-auth/")) return "desktop_auth"
+  if (pathname.startsWith("/api/umba/")) return "api"
+  return "static"
+}
+
+function auditAction(pathname: string): string {
+  if (pathname.startsWith("/api/auth")) return `auth_proxy${pathname.slice("/api/auth".length)}`
+  if (pathname.startsWith("/api/desktop-auth/")) return `desktop_auth.${pathname.slice("/api/desktop-auth/".length)}`
+  if (pathname.startsWith("/desktop-auth/")) return `desktop_auth.${pathname.slice("/desktop-auth/".length)}`
+  if (pathname.startsWith("/api/umba/")) {
+    const area = pathname.slice("/api/umba/".length).split("/")[0] || "root"
+    return `api.${area}`
+  }
+  return "gateway.request"
+}
+
+function observeRequest(
+  req: Request,
+  url: URL,
+  response: Response,
+  clientAddress: string | undefined,
+  identity?: Identity,
+): Response {
+  const pathname = url.pathname
+  const cls = routeClass(pathname)
+  incrementCounter("umba_gateway_requests_total", { class: cls, status: String(response.status) })
+  if (response.status === 401 || response.status === 403) {
+    incrementCounter("umba_gateway_auth_failures_total", { class: cls })
+  }
+  if (response.status === 429) incrementCounter("umba_gateway_rate_limited_total", { class: cls })
+
+  const method = req.method.toUpperCase()
+  const mutation = method !== "GET" && method !== "HEAD"
+  const auditClass = cls === "api" || cls === "desktop_auth" || cls === "auth_proxy"
+  const failed = response.status >= 400
+  const sensitiveAuthRead = cls === "desktop_auth" && pathname.endsWith("/authorize")
+  if (auditClass && (mutation || sensitiveAuthRead || (failed && response.status !== 404))) {
+    const outcome = response.status < 400 ? "success" : response.status === 401 || response.status === 403 ? "denied" : "failure"
+    recordAudit({
+      action: auditAction(pathname),
+      outcome,
+      method,
+      path: pathname,
+      status: response.status,
+      client: clientKey(req, clientAddress),
+      ...(identity ? { tenantId: identity.tenantId, userId: identity.userId } : {}),
+    })
+  }
+  return response
+}
+
+function rateLimitedHtml(html: string, decision: RateLimitDecision): Response {
+  return new Response(html, {
+    status: 429,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      ...securityHeaders(),
+      ...rateLimitHeaders(decision),
+    },
+  })
 }
 
 function requireSameOrigin(req: Request) {
@@ -327,8 +400,13 @@ async function handleDesktopAuth(
   clientAddress?: string,
 ): Promise<Response | null> {
   if (pathname === "/desktop-auth/authorize" && req.method === "GET") {
-    if (!rateLimit(`authorize:${clientKey(req, clientAddress)}`, 120, 60_000)) {
-      return htmlResponse(authErrorPage("Too many sign-in attempts; try again shortly."), 429)
+    const decision = desktopAuthLimiter.check(
+      `authorize:${clientKey(req, clientAddress)}`,
+      Math.max(1, Math.floor(config.desktopAuthRateLimitPerMinute / 2)),
+      60_000,
+    )
+    if (!decision.allowed) {
+      return rateLimitedHtml(authErrorPage("Too many sign-in attempts; try again shortly."), decision)
     }
     try {
       const started = desktopAuth.startFlow({
@@ -347,16 +425,26 @@ async function handleDesktopAuth(
   }
 
   if (pathname === "/desktop-auth/callback" && req.method === "GET") {
-    if (!rateLimit(`callback:${clientKey(req, clientAddress)}`, 240, 60_000)) {
-      return htmlResponse(authErrorPage("Too many requests; try again shortly."), 429)
+    const decision = desktopAuthLimiter.check(
+      `callback:${clientKey(req, clientAddress)}`,
+      config.desktopAuthRateLimitPerMinute,
+      60_000,
+    )
+    if (!decision.allowed) {
+      return rateLimitedHtml(authErrorPage("Too many requests; try again shortly."), decision)
     }
     const state = url.searchParams.get("state") ?? ""
     return htmlResponse(callbackPage(state))
   }
 
   if (pathname.startsWith("/api/desktop-auth/")) {
-    if (!rateLimit(`desktop:${clientKey(req, clientAddress)}`, 240, 60_000)) {
-      return errorResponse(429, "RATE_LIMITED", "Too many authentication requests; try again shortly")
+    const decision = desktopAuthLimiter.check(
+      `desktop:${clientKey(req, clientAddress)}`,
+      config.desktopAuthRateLimitPerMinute,
+      60_000,
+    )
+    if (!decision.allowed) {
+      return rateLimitedResponse(decision, "Too many authentication requests; try again shortly")
     }
     const action = pathname.slice("/api/desktop-auth/".length)
 
@@ -452,9 +540,49 @@ async function handleDesktopAuth(
   return null
 }
 
-async function handle(req: Request, clientAddress?: string): Promise<Response> {
-  const url = new URL(req.url)
-  const pathname = url.pathname
+function metricsAuthorized(req: Request, clientAddress?: string): boolean {
+  if (config.metricsToken) {
+    const supplied = bearerToken(req) ?? req.headers.get("x-metrics-token")?.trim() ?? ""
+    return supplied.length > 0 && secretEquals(supplied, config.metricsToken)
+  }
+  // Without a configured token, metrics are only exposed to loopback clients
+  // (for local Prometheus scraping). Production deployments should set
+  // UMBA_METRICS_TOKEN or block /metrics at the reverse proxy.
+  return isLoopbackClient(clientKey(req, clientAddress))
+}
+
+function handleMetrics(req: Request, clientAddress?: string): Response {
+  if (!metricsAuthorized(req, clientAddress)) {
+    return errorResponse(401, "UNAUTHORIZED", "Metrics authentication is required")
+  }
+  setGauge("umba_gateway_uptime_seconds", Math.floor(process.uptime()))
+  setGauge("umba_gateway_rate_limit_windows", apiLimiter.size + authProxyLimiter.size + desktopAuthLimiter.size)
+  return new Response(renderMetrics(), {
+    headers: {
+      "content-type": "text/plain; version=0.0.4; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  })
+}
+
+async function dispatch(
+  req: Request,
+  url: URL,
+  pathname: string,
+  clientAddress: string | undefined,
+  context: { identity?: Identity },
+): Promise<Response> {
+  if (pathname === "/metrics" && req.method === "GET") return handleMetrics(req, clientAddress)
+
+  if (pathname === "/healthz" && req.method === "GET") {
+    return jsonResponse({ status: "ok" })
+  }
+
+  if (pathname === "/readyz" && req.method === "GET") {
+    const healthy = await runtimeHealthy()
+    return jsonResponse({ status: healthy ? "ready" : "degraded", backai: healthy }, healthy ? 200 : 503)
+  }
 
   if (pathname === "/api/umba/health" && req.method === "GET") {
     const healthy = await runtimeHealthy()
@@ -465,13 +593,34 @@ async function handle(req: Request, clientAddress?: string): Promise<Response> {
   if (desktopAuthResponse) return desktopAuthResponse
 
   if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) {
-    return proxyAuth(req, url, clientAddress)
+    const decision = authProxyLimiter.check(
+      `auth:${clientKey(req, clientAddress)}`,
+      config.authRateLimitPerMinute,
+      60_000,
+    )
+    if (!decision.allowed) return rateLimitedResponse(decision, "Too many authentication requests; try again shortly")
+    const response = await proxyAuth(req, url, clientAddress)
+    return withRateLimitHeaders(response, decision)
   }
 
   if (pathname.startsWith("/api/umba/")) {
+    const ipDecision = apiLimiter.check(
+      `api-ip:${clientKey(req, clientAddress)}`,
+      config.apiRateLimitPerMinute,
+      60_000,
+    )
+    if (!ipDecision.allowed) return rateLimitedResponse(ipDecision, "Too many API requests; try again shortly")
     const resolved = await resolveIdentity(req)
-    if (resolved instanceof Response) return resolved
-    return handleUmbaApi(req, url, resolved.identity, resolved.cookie, resolved.auth)
+    if (resolved instanceof Response) return withRateLimitHeaders(resolved, ipDecision)
+    context.identity = resolved.identity
+    const tenantDecision = apiLimiter.check(
+      `api-tenant:${resolved.identity.tenantId}`,
+      config.apiRateLimitPerMinute,
+      60_000,
+    )
+    if (!tenantDecision.allowed) return rateLimitedResponse(tenantDecision, "Too many API requests; try again shortly")
+    const response = await handleUmbaApi(req, url, resolved.identity, resolved.cookie, resolved.auth)
+    return withRateLimitHeaders(response, tenantDecision)
   }
 
   if (req.method === "GET" || req.method === "HEAD") {
@@ -480,6 +629,13 @@ async function handle(req: Request, clientAddress?: string): Promise<Response> {
   }
 
   return errorResponse(404, "NOT_FOUND", "Not found")
+}
+
+async function handle(req: Request, clientAddress?: string): Promise<Response> {
+  const url = new URL(req.url)
+  const context: { identity?: Identity } = {}
+  const response = await dispatch(req, url, url.pathname, clientAddress, context)
+  return observeRequest(req, url, response, clientAddress, context.identity)
 }
 
 export { handle, desktopAuth }
@@ -517,6 +673,8 @@ if (import.meta.main) {
   const sweepTimer = setInterval(() => {
     try {
       desktopAuth.sweep()
+      const removed = deleteUsageBefore(Date.now() - 90 * 86_400_000)
+      if (removed > 0) logInfo("pruned gateway usage events", { removed })
     } catch (error) {
       logError("desktop auth sweep failed", { error: error instanceof Error ? error.message : String(error) })
     }

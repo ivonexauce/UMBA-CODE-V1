@@ -47,6 +47,11 @@ data:
   UMBA_ENGINE_UID_BASE: "20000"
   UMBA_DEFAULT_MODEL: ""
   UMBA_EXTRA_MODELS: ""
+  UMBA_API_RATE_LIMIT_PER_MINUTE: "600"
+  UMBA_AUTH_RATE_LIMIT_PER_MINUTE: "120"
+  UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE: "240"
+  UMBA_AUDIT_LOG: "/data/audit.jsonl"
+  # Put UMBA_METRICS_TOKEN in umba-code-secrets, not this ConfigMap.
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -120,7 +125,7 @@ spec:
             failureThreshold: 24
           readinessProbe:
             httpGet:
-              path: /api/umba/health
+              path: /readyz
               port: http
               scheme: HTTP
             periodSeconds: 10
@@ -128,8 +133,10 @@ spec:
             failureThreshold: 3
             successThreshold: 1
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /healthz
               port: http
+              scheme: HTTP
             periodSeconds: 20
             timeoutSeconds: 3
             failureThreshold: 3

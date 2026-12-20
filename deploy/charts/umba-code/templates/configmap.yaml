@@ -16,3 +16,7 @@ data:
   UMBA_ENGINE_UID_BASE: {{ .Values.config.engineUidBase | quote }}
   UMBA_DEFAULT_MODEL: {{ .Values.config.defaultModel | quote }}
   UMBA_EXTRA_MODELS: {{ .Values.config.extraModels | quote }}
+  UMBA_API_RATE_LIMIT_PER_MINUTE: {{ .Values.config.apiRateLimitPerMinute | quote }}
+  UMBA_AUTH_RATE_LIMIT_PER_MINUTE: {{ .Values.config.authRateLimitPerMinute | quote }}
+  UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE: {{ .Values.config.desktopAuthRateLimitPerMinute | quote }}
+  UMBA_AUDIT_LOG: {{ .Values.config.auditLogPath | quote }}

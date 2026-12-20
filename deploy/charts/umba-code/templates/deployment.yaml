@@ -62,7 +62,7 @@ spec:
             failureThreshold: 24
           readinessProbe:
             httpGet:
-              path: /api/umba/health
+              path: /readyz
               port: http
               scheme: HTTP
             periodSeconds: 10
@@ -70,8 +70,10 @@ spec:
             failureThreshold: 3
             successThreshold: 1
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /healthz
               port: http
+              scheme: HTTP
             periodSeconds: 20
             timeoutSeconds: 3
             failureThreshold: 3

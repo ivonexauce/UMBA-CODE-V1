@@ -449,9 +449,10 @@ describe("Kubernetes manifest", () => {
     expect(env.some((entry) => entry.name.includes("PROVIDER_ENCRYPTION_KEY"))).toBe(false)
 
     expect(field(container, "startupProbe", "tcpSocket", "port")).toBe("http")
-    expect(field(container, "readinessProbe", "httpGet", "path")).toBe("/api/umba/health")
+    expect(field(container, "readinessProbe", "httpGet", "path")).toBe("/readyz")
     expect(field(container, "readinessProbe", "httpGet", "port")).toBe("http")
-    expect(field(container, "livenessProbe", "tcpSocket", "port")).toBe("http")
+    expect(field(container, "livenessProbe", "httpGet", "path")).toBe("/healthz")
+    expect(field(container, "livenessProbe", "httpGet", "port")).toBe("http")
     expect(field(container, "volumeMounts")).toEqual([
       { name: "data", mountPath: "/data" },
       { name: "tmp", mountPath: "/tmp" },
@@ -538,7 +539,8 @@ describe("Helm chart", () => {
     expect(deployment).toContain("type: Recreate")
     expect(deployment).toContain("automountServiceAccountToken: false")
     expect(deployment).toContain(".Values.containerSecurityContext")
-    expect(deployment).toContain("path: /api/umba/health")
+    expect(deployment).toContain("path: /readyz")
+    expect(deployment).toContain("path: /healthz")
     expect(deployment).toContain("tcpSocket:")
     expect(deployment).toContain("secretRef:")
     expect(deployment).toContain("optional: true")

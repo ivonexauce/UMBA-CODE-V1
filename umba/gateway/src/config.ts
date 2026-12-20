@@ -83,6 +83,11 @@ export function buildConfig(source: EnvSource = process.env) {
     // reverse proxy that overwrites them; spoofable headers weaken throttling.
     trustProxy: envFlag(source, "UMBA_TRUST_PROXY", false),
     providerEncryptionKey: source.UMBA_PROVIDER_ENCRYPTION_KEY?.trim() || undefined,
+    apiRateLimitPerMinute: Number(env(source, "UMBA_API_RATE_LIMIT_PER_MINUTE", "600")),
+    authRateLimitPerMinute: Number(env(source, "UMBA_AUTH_RATE_LIMIT_PER_MINUTE", "120")),
+    desktopAuthRateLimitPerMinute: Number(env(source, "UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE", "240")),
+    auditLogPath: source.UMBA_AUDIT_LOG?.trim() || undefined,
+    metricsToken: source.UMBA_METRICS_TOKEN?.trim() || undefined,
     logLevel: env(source, "UMBA_LOG_LEVEL", "info"),
   }
 }
@@ -108,6 +113,11 @@ export interface GatewayConfigSlice {
   desktopCodeTtlSeconds: number
   trustProxy: boolean
   providerEncryptionKey?: string
+  apiRateLimitPerMinute?: number
+  authRateLimitPerMinute?: number
+  desktopAuthRateLimitPerMinute?: number
+  auditLogPath?: string
+  metricsToken?: string
 }
 
 export function isValidEncryptionKey(raw: string): boolean {
@@ -183,6 +193,18 @@ export function validateConfig(
   }
   if (!candidate.desktopClientId || candidate.desktopClientId.length > 128) {
     errors.push("UMBA_DESKTOP_CLIENT_ID must be between 1 and 128 characters")
+  }
+  for (const [name, value] of [
+    ["UMBA_API_RATE_LIMIT_PER_MINUTE", candidate.apiRateLimitPerMinute],
+    ["UMBA_AUTH_RATE_LIMIT_PER_MINUTE", candidate.authRateLimitPerMinute],
+    ["UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE", candidate.desktopAuthRateLimitPerMinute],
+  ] as const) {
+    if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 100_000)) {
+      errors.push(`${name} must be an integer between 1 and 100000`)
+    }
+  }
+  if (candidate.metricsToken !== undefined && candidate.metricsToken.length < 16) {
+    errors.push("UMBA_METRICS_TOKEN must be at least 16 characters when set")
   }
 
   if (candidate.providerEncryptionKey !== undefined && !isValidEncryptionKey(candidate.providerEncryptionKey)) {

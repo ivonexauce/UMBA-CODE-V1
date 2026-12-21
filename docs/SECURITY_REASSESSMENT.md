@@ -56,7 +56,12 @@ tracked in [`PENTEST_SCOPE.md`](PENTEST_SCOPE.md).
 | `cd umba/gateway && bunx oxlint src test` | **PASS** — no diagnostics |
 
 Evidence logs and CI/artifact validation are in `docs/evidence/production-hardening/` and
-[`PRODUCTION_READINESS_REPORT.md`](PRODUCTION_READINESS_REPORT.md).
+[`PRODUCTION_READINESS_REPORT.md`](PRODUCTION_READINESS_REPORT.md). Signing and environment
+provisioning gates are in
+[`RELEASE_ENVIRONMENT_AND_SIGNING_RUNBOOK.md`](RELEASE_ENVIRONMENT_AND_SIGNING_RUNBOOK.md);
+production deployment, backups, monitoring and rollback are in
+[`PRODUCTION_DEPLOYMENT_RUNBOOK.md`](PRODUCTION_DEPLOYMENT_RUNBOOK.md). Independent penetration
+testing remains **NOT IMPLEMENTED** (see [`PENTEST_SCOPE.md`](PENTEST_SCOPE.md)).
 
 ## Release-blocking security items
 

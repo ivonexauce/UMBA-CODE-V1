@@ -1,6 +1,6 @@
 # Deployment
 
-UMBA CODE V1 deploys as one small Docker Compose stack on a single host (primary), with optional `dev` and hardened `prod` profiles. Kubernetes manifests and a Helm chart are an **advanced, optional** gateway-only target that preserves the single-instance design. See [`V1_DOCKER_LIFECYCLE.md`](V1_DOCKER_LIFECYCLE.md), [`V1_KUBERNETES_LIFECYCLE.md`](V1_KUBERNETES_LIFECYCLE.md) and [`V1_RELEASE_READINESS.md`](V1_RELEASE_READINESS.md) for the full verification record.
+UMBA CODE V1 deploys as one small Docker Compose stack on a single host (primary), with optional `dev` and hardened `prod` profiles. Kubernetes manifests and a Helm chart are an **advanced, optional** gateway-only target that preserves the single-instance design. See [`V1_DOCKER_LIFECYCLE.md`](V1_DOCKER_LIFECYCLE.md), [`V1_KUBERNETES_LIFECYCLE.md`](V1_KUBERNETES_LIFECYCLE.md) and [`V1_RELEASE_READINESS.md`](V1_RELEASE_READINESS.md) for the full verification record. Production prerequisites, exact env requirements, deployment, backup/restore and rollback plan: [`PRODUCTION_DEPLOYMENT_RUNBOOK.md`](PRODUCTION_DEPLOYMENT_RUNBOOK.md).
 
 ```text
 Internet ──HTTPS──▶ reverse proxy (operator provided, TLS)

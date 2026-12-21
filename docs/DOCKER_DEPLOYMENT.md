@@ -3,7 +3,8 @@
 The Docker Compose deployment runs the UMBA Gateway plus the minimal BackAI stack
 (`postgres`, `runtime`, `customer-app`) using the overlay files in `deploy/`. Detailed
 component and profile documentation lives in [`DEPLOYMENT.md`](DEPLOYMENT.md) and
-[`V1_DOCKER_LIFECYCLE.md`](V1_DOCKER_LIFECYCLE.md).
+[`V1_DOCKER_LIFECYCLE.md`](V1_DOCKER_LIFECYCLE.md). Production prerequisites, secret
+management, deployment, verification, backups and rollback: [`PRODUCTION_DEPLOYMENT_RUNBOOK.md`](PRODUCTION_DEPLOYMENT_RUNBOOK.md).
 
 ## Quick start
 

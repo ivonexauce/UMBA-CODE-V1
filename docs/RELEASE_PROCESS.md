@@ -12,6 +12,16 @@
 - Commit messages follow conventional format: `type(scope): summary` with types
   `feat`, `fix`, `docs`, `chore`, `refactor`, `test`.
 
+## Documentation map
+
+- Release environment, signing credentials and dry-run gates:
+  [`RELEASE_ENVIRONMENT_AND_SIGNING_RUNBOOK.md`](RELEASE_ENVIRONMENT_AND_SIGNING_RUNBOOK.md).
+- Production BackAI + gateway deployment, backups, monitoring and rollback:
+  [`PRODUCTION_DEPLOYMENT_RUNBOOK.md`](PRODUCTION_DEPLOYMENT_RUNBOOK.md).
+- Website candidate vs live release comparison:
+  [`WEBSITE_RELEASE_COMPARISON.md`](WEBSITE_RELEASE_COMPARISON.md).
+- Readiness evidence and acceptance matrix: [`PRODUCTION_READINESS_REPORT.md`](PRODUCTION_READINESS_REPORT.md).
+
 ## Desktop artifacts
 
 Local macOS packaging (given a built `.app`):
@@ -34,8 +44,10 @@ UMBA_NOTARY_KEY_ID=... UMBA_NOTARY_ISSUER_ID=... UMBA_NOTARY_KEY="$P8_CONTENTS" 
 bash apps/desktop/scripts/package-macos.sh "/path/to/UMBA CODE.app" /path/to/out
 ```
 
-CI pipeline: `.github/workflows/deploy-release.yml` (also runnable by tag push `v*` or manual
-`workflow_dispatch` once merged to the default branch).
+CI pipeline: `.github/workflows/deploy-release.yml` (runnable by tag push `v*` or manual
+`workflow_dispatch`; dry-runs were dispatched against `production-hardening`. Merge the workflow
+to the default branch before configuring protected-environment branch policies or production
+tags).
 
 Jobs:
 
@@ -46,7 +58,9 @@ Jobs:
 4. `build-linux` — matrix x64 (`ubuntu-24.04`) + arm64 (`ubuntu-24.04-arm`): apt deps, zig
    cross-linker (`--glibc 2.31`), `cargo build -p opencode-desktop --profile release-thin`,
    `package-linux.sh` → AppImage, deb, rpm, tar.zst.
-5. `build-windows` — `windows-2022`, `package.ps1 -Arch x64 -Profile release-thin` → setup.exe,
+5. `build-windows` — `windows-2025`, timeout 120 min: `package.ps1 -Arch x64 -Profile release-thin
+   -StageOnly` → `Create Windows archives` (staged desktop ZIP + `tar.exe --zstd` archive) →
+   `Build Windows setup` (`-Payload` with the staging smoke check bounded to 120 s) → setup.exe,
    zip, tar.zst (not Authenticode signed).
 6. `sign-macos` — only for tag pushes or `workflow_dispatch` with `sign: true` (or `publish: true`
    on `stable`). Runs in the protected `release` environment with matrix arm64/x64, downloads the
@@ -56,7 +70,9 @@ Jobs:
    uploads `umba-macos-signed-<arch>` plus `MACOS_SIGNED.txt`. Required secrets:
    `APPLE_SIGNING_CERTIFICATE` (base64 PKCS#12, empty passphrase),
    `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`. The temporary keychain is
-   deleted in an `always()` step.
+   deleted in an `always()` step. Caveat: the x64 matrix entry runs on `macos-15` (same as arm64)
+   while unsigned x64 builds use `macos-15-intel`; if the packaged x64 `--version` smoke check
+   fails without Rosetta 2, add an explicit `macos-15-intel` include for x64 signing.
 7. `checksums` — downloads all unsigned artifacts, overlays the signed macOS artifacts when
    `sign-macos` succeeds, and generates `SHA256SUMS`.
 8. `publish` — only on tag push or `workflow_dispatch` with `publish: true`; runs in the
@@ -83,16 +99,21 @@ Jobs:
   Signing / Artifact Signing as used by `.github/workflows/release.yml`) is added.
 - `publish_unsigned: true` only for explicitly labelled draft test releases; it never marks
   artifacts as production-ready.
-- `UMBA_UPDATE_FEED_URL` and `UMBA_UPDATE_ED25519_PUBLIC_KEYS` compile-time config for auto-updates;
-  absent these, the desktop updater fails closed (disabled).
+- `UMBA_UPDATE_FEED_URL`, `UMBA_UPDATE_ED25519_PUBLIC_KEYS`, `UMBA_UPDATE_MAC_TEAM_ID` and
+  `UMBA_UPDATE_WINDOWS_PUBLISHERS` compile-time config for auto-updates; absent these, the desktop
+  updater fails closed (disabled). `deploy-release.yml` does not yet pass these variables into the
+  build jobs, and `publish` renders only a `macos-arm64` signed manifest. Full setup and gaps:
+  [`RELEASE_ENVIRONMENT_AND_SIGNING_RUNBOOK.md`](RELEASE_ENVIRONMENT_AND_SIGNING_RUNBOOK.md).
 - Linux builds bundle the upstream CLI only when `OPENCODE_RUNE_BUNDLE_CLI` is enabled (the workflow
   currently sets it to 0 to avoid depending on npm publication for the fork). Linux executables
   are not code-signed (checksums and release manifest signatures cover integrity).
 
 ## Website release
 
-The website lives in the `feature/umba-code-website` worktree. Source changes require rebuilding
-and committing `services/website/dist/` (Hostinger preset runs no build command), then pushing
-the branch. Verification: `bun run build` in `services/website`, Playwright live checks at
+The website lives in the `feature/umba-code-website` line of work (candidate worktree branch
+`website-release-phase2`). Source changes require rebuilding and committing
+`services/website/dist/` (Hostinger preset runs no build command), then pushing the deployment
+branch. Candidate comparison against the live deployment, acceptance results and rollback steps:
+[`WEBSITE_RELEASE_COMPARISON.md`](WEBSITE_RELEASE_COMPARISON.md). Verification: `bun run build` in `services/website`, Playwright live checks at
 375×812, 768×1024, 1280×800, 1440×900, 1920×1080; confirm Hostinger deployment Completed/Current
 and live headers/routes.

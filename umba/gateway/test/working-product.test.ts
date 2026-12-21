@@ -490,7 +490,12 @@ describe("gateway API validation and persistence", () => {
   })
 
   describe("desktop bearer token → workspace → project → session (no BackAI)", () => {
-    test("desktop token authenticates, lists workspaces, creates a project, and starts a session", async () => {
+    // Spawning the native engine binary (214 MB Mach-O, first-run code-signing
+    // on macOS) can exceed bun's default 5 s test timeout. Allow 30 s.
+    test(
+      "desktop token authenticates, lists workspaces, creates a project, and starts a session",
+      { timeout: 30_000 },
+      async () => {
       const previousUmbaBin = config.umbaBin
       config.umbaBin = "/Users/umbaconsultingengineers/UMBA-CODE-V1-working/packages/cli/dist/cli-darwin-arm64/bin/opencode"
       const tenant = `tenant-mvp-${randomBytes(4).toString("hex")}`

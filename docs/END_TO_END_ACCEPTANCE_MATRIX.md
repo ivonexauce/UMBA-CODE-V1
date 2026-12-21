@@ -3,7 +3,7 @@
 **Product:** UMBA CODE — AI-powered engineering workspace, built on OpenCode  
 **Customer journey:** website → download → install → launch → UMBA Account → real model connection → project → coding task → restart/persistence  
 **Audit date:** 2026-12-21  
-**Worktree / branch:** `UMBA-CODE-V1-working` on `working-product-mvp` @ `b6769025af` (uncommitted gateway fixes + tests)  
+**Worktree / branch:** `UMBA-CODE-V1-working` on `working-product-mvp` @ `32e61c75578a0c5df907769e1794c985c28fa257` (committed locally; no push/merge/deploy)  
 **Status:** journey mapped end-to-end; verified steps classified; live-model, signed-installer, and production-gateway steps blocked by external credentials/infrastructure  
 
 ## 1. Method and vocabulary
@@ -93,7 +93,7 @@ The following was actually exercised on this host using only local tools (bun 1.
 | M-3 | Gateway runs locally on `http://localhost:8088` | VERIFIED | `bun run src/server.ts` starts; `GET /healthz` → 200 `{"status":"ok"}`; `GET /readyz` → 503 `{"status":"degraded","backai":false}` (expected — BackAI unavailable); `GET /api/umba/health` → 503 degraded (`docs/evidence/mvp/gateway-server.log`) |
 | M-4 | Desktop bearer token → workspace → project → engine → session | VERIFIED | Gateway `handle()` HTTP flow with a desktop `Bearer` token (no BackAI): `GET /api/umba/workspaces` → 200; `POST /api/umba/workspaces/:ws/projects` → 201 (git init + README); `POST /api/umba/workspaces/:ws/projects/:prj/sessions` → engine starts ("engine ready" in gateway log) (`docs/evidence/mvp/gateway-tests.log`) |
 | M-5 | Invalid desktop bearer token rejected (no cookie fallback) | VERIFIED | `Bearer umba_at_invalid` → 401 `INVALID_TOKEN` even with a valid cookie present |
-| M-6 | Full `umba` test suite | VERIFIED | **178 pass, 0 fail, 2075 expect() calls, 15 files** (baseline 162 pass / 14 files; +2 new desktop-token flow tests) (`docs/evidence/mvp/gateway-tests.log`) |
+| M-6 | Full `umba` test suite | VERIFIED | **180 pass, 0 fail, 2082 expect() calls, 15 files** (baseline 162 pass / 14 files; +4 new tests: desktop-token flow ×2, resolveModels merge precedence ×2) (`docs/evidence/mvp/gateway-tests.log`) |
 
 **What was NOT exercised (blocked, not a code defect):**
 - Real model connection / coding task: requires BackAI (Postgres + Go runtime + Next.js customer-app — none available on this host) and real AI provider credentials (none supplied). Per mission constraints, no mock success responses were invented.
@@ -105,8 +105,8 @@ The following was actually exercised on this host using only local tools (bun 1.
 
 | Suite | Result | Citation |
 | --- | --- | --- |
-| `umba/gateway/test/working-product.test.ts` (16 tests) | 16 pass | engine config workspace/extra/placeholder/`resolveModelRef`; credential-isolated catalog cache via `Bun.serve` mock BackAI; nested/short secret masking + PATCH preservation via API; malformed URI 400; project row cleanup on dir failure; `files/write` rejection; provider `is_active` updates; **desktop bearer token → workspace → project → engine → session flow (2 new tests)** |
-| Full `umba` suite (`cd umba && bun test`) | **178 pass, 0 fail, 2075 expect() calls, 15 files** | Baseline was 162 pass / 0 fail / 14 files; +2 new desktop-token flow tests |
+| `umba/gateway/test/working-product.test.ts` (18 tests) | 18 pass | engine config workspace/extra/placeholder/`resolveModelRef`; credential-isolated catalog cache via `Bun.serve` mock BackAI; nested/short secret masking + PATCH preservation via API; malformed URI 400; project row cleanup on dir failure; `files/write` rejection; provider `is_active` updates; **desktop bearer token → workspace → project → engine → session flow (2 new tests)**; **`resolveModels` three-group merge precedence + BackAI-unavailable 502 (2 new tests)** |
+| Full `umba` suite (`cd umba && bun test`) | **180 pass, 0 fail, 2082 expect() calls, 15 files** | Baseline was 162 pass / 0 fail / 14 files; +4 new tests |
 | `git diff --check` | clean | — |
 | Gateway oxlint | clean | — |
 

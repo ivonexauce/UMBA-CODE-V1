@@ -26,7 +26,7 @@ Source of truth for the prior verified baseline: `docs/PRODUCTION_READINESS_REPO
 | Cross-platform desktop builds (macOS arm64/x64, Linux x64/arm64, Windows x64) | CI run `50728204710`: all 5 build jobs + checksums success; 17 artifacts, SHA-256-verified; DMGs `hdiutil verify` valid; ZIP/tar contents SHA-256-identical; setup embeds exact tar.zst | `docs/PRODUCTION_READINESS_REPORT.md` §2–3; CI URL https://github.com/ivonexauce/UMBA-CODE-V1/actions/runs/50728204710 |
 | Windows packaging reliability | Old hang reproduced/cancelled; split stage/archive/setup + bounded smoke fixed in `e4129b54e3`; run success | `docs/PRODUCTION_READINESS_REPORT.md` §2.2 |
 | Artifact download/integrity inspection | Full bundle downloaded; Windows setup.exe PE inspected (cert_table_size 0, unsigned); macOS apps ad-hoc (`spctl` rejected, no stapled ticket); Linux/Windows unsigned | `docs/PRODUCTION_READINESS_REPORT.md` §3.2–3.3 |
-| Gateway fixes (this branch) | 16 tests in `working-product.test.ts`; full `umba` suite **178 pass, 0 fail, 2075 expect() calls, 15 files**; `git diff --check` clean; gateway oxlint clean | `umba/gateway/test/working-product.test.ts`; `docs/evidence/mvp/gateway-tests.log` |
+| Gateway fixes (this branch) | 18 tests in `working-product.test.ts`; full `umba` suite **180 pass, 0 fail, 2082 expect() calls, 15 files**; `git diff --check` clean; gateway oxlint clean | `umba/gateway/test/working-product.test.ts`; `docs/evidence/mvp/gateway-tests.log` |
 | MVP: CLI engine binary builds and runs (darwin-arm64) | VERIFIED | `packages/cli/dist/cli-darwin-arm64/bin/opencode` (214,750,338 bytes, Mach-O 64-bit executable arm64); `umba v0.0.0-working-product-mvp-202612210828`; "UMBA CODE command line interface" help |
 | MVP: Engine API `/api/info` + `/api/session` | VERIFIED | `curl` → 200 `{"version":"...","capabilities":{"persistentPty":true}}`; `POST /api/session` → 200 with session id, projectID, tokens, location |
 | MVP: Gateway runs locally (`localhost:8088`) | VERIFIED | `GET /healthz` → 200 `{"status":"ok"}`; `/readyz` → 503 degraded (BackAI unavailable, expected); `/api/umba/health` → 503 degraded (`docs/evidence/mvp/gateway-server.log`) |
@@ -52,7 +52,7 @@ Source of truth for the prior verified baseline: `docs/PRODUCTION_READINESS_REPO
 
 ## 3. Safe fixes completed in this branch (uncommitted)
 
-All in `umba/gateway/src/{engine.ts,api.ts,db.ts}` + `umba/gateway/test/working-product.test.ts`; verified `178 pass / 0 fail / 2075 expects / 15 files`:
+All in `umba/gateway/src/{engine.ts,api.ts,db.ts}` + `umba/gateway/test/working-product.test.ts`; verified `180 pass / 0 fail / 2082 expects / 15 files`:
 
 1. Credential-keyed bounded BackAI model catalog cache (sha256 of sanitized apiKey/cookie, 30s TTL, max 100 entries, `resetBackaiModelCatalogCache()`).
 2. `mergeModelCatalog` precedence BackAI→extra→workspace; `normalizeExtra`.
@@ -64,7 +64,7 @@ All in `umba/gateway/src/{engine.ts,api.ts,db.ts}` + `umba/gateway/test/working-
 8. `files/write` rejects empty/root/absolute/traversal path with 400 before `ensureEngine`.
 9. Recursive secret masking/preservation (`isSecretSettingKey`/`maskSecretValue`/`maskSettings`/`preserveMaskedSecrets`) handles nested objects/arrays; expanded secret-key tokens; short secrets ≤8 chars mask as `***`, longer as `***`+last4.
 10. `db.ts`: added `deleteProject(workspaceId, projectId)`; parenthesized `(patch.is_active ?? existing.is_active) ? 1 : 0`.
-11. **New regression tests (2)**: desktop bearer token → workspace → project → engine → session flow via gateway HTTP `handle()` without BackAI; invalid desktop bearer token rejected without cookie fallback.
+11. **New regression tests (4)**: desktop bearer token → workspace → project → engine → session flow via gateway HTTP `handle()` without BackAI; invalid desktop bearer token rejected without cookie fallback; `resolveModels` three-group merge precedence (BackAI→extra→workspace, later groups replace duplicates); `resolveModels` throws when BackAI catalog is unavailable (route returns 502 MODELS_UNAVAILABLE).
 9. Recursive secret masking/preservation (`isSecretSettingKey`/`maskSecretValue`/`maskSettings`/`preserveMaskedSecrets`) handles nested objects/arrays; expanded secret-key tokens; short secrets ≤8 chars mask as `***`, longer as `***`+last4.
 10. `db.ts`: added `deleteProject(workspaceId, projectId)`; parenthesized `(patch.is_active ?? existing.is_active) ? 1 : 0`.
 

@@ -2,9 +2,9 @@
 
 **Product:** UMBA CODE — AI-powered engineering workspace, built on OpenCode  
 **Audit date:** 2026-12-21  
-**Worktree / branch:** `UMBA-CODE-V1-working` on `working-product-mvp` @ `b6769025af`  
-**Baseline commits referenced:** upstream OpenCode `e5d6b2769452a1043975da2828190c829e465f56`; BackAI `eca3e4f3824f9ebc25d1c0897a8550ff4fe10503`; CI run `50728204710` success  
-**Status:** source-level gap audit complete; gateway defects fixed (uncommitted) + regression suite added; residual gaps classified  
+**Worktree / branch:** `UMBA-CODE-V1-working` on `working-product-mvp` @ `32e61c75578a0c5df907769e1794c985c28fa257`
+**Baseline commits referenced:** upstream OpenCode `e5d6b2769452a1043975da2828190c829e465f56`; BackAI `eca3e4f3824f9ebc25d1c0897a8550ff4fe10503`; CI run `50728204710` success; production-hardening baseline `b6769025af`
+**Status:** source-level gap audit complete; gateway defects fixed + regression suite committed; residual gaps classified
 
 ## 1. Method and vocabulary
 
@@ -171,9 +171,9 @@ Source: `umba/gateway/src/{engine.ts,api.ts,db.ts}` + new test `umba/gateway/tes
 
 ## 5. Verified completion vs proposed/blocked work in this branch
 
-**Verified and completed (uncommitted in `working-product-mvp`):**
-- Gateway fixes listed in §2; regression suite `working-product.test.ts` (14 tests): engine config workspace/extra/placeholder/`resolveModelRef`, credential-isolated catalog cache via `Bun.serve` mock BackAI, nested/short secret masking + PATCH preservation via API, malformed URI 400, project row cleanup on dir failure, `files/write` rejection, provider `is_active` updates.
-- Full `umba` suite: **176 pass, 0 fail, 2065 expect() calls, 15 files** (baseline 162 pass / 14 files).
+**Verified and committed in `working-product-mvp` (@ `32e61c7557`):**
+- Gateway fixes listed in §2; regression suite `working-product.test.ts` (18 tests): engine config workspace/extra/placeholder/`resolveModelRef`, credential-isolated catalog cache via `Bun.serve` mock BackAI, nested/short secret masking + PATCH preservation via API, malformed URI 400, project row cleanup on dir failure, `files/write` rejection, provider `is_active` updates, desktop bearer token → workspace → project → engine → session flow, `resolveModels` three-group merge precedence, BackAI-unavailable 502.
+- Full `umba` suite: **180 pass, 0 fail, 2082 expect() calls, 15 files** (baseline 162 pass / 14 files).
 - `git diff --check` clean; gateway oxlint clean.
 
 **Proposed (not implemented in this branch):**

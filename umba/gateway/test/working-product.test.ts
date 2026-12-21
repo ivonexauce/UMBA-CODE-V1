@@ -30,6 +30,7 @@ import {
   resetBackaiModelCatalogCache,
   resolveBackaiModels,
   resolveModelRef,
+  resolveModels,
   workspaceDir,
   type NormalizedModel,
 } from "../src/engine"
@@ -587,6 +588,98 @@ describe("gateway API validation and persistence", () => {
       )
       expect(resp.status).toBe(401)
       expect((await resp.json()).error.code).toBe("INVALID_TOKEN")
+    })
+  })
+
+  describe("resolveModels three-group merge precedence (no BackAI network)", () => {
+    test("merges BackAI catalog, extra models, and workspace provider models with later groups replacing duplicates", async () => {
+      resetBackaiModelCatalogCache()
+      const server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch(req) {
+          const url = new URL(req.url)
+          if (url.pathname !== "/api/v1/llm/models") return new Response("not found", { status: 404 })
+          if (req.headers.get("authorization") === "Bearer key-a") {
+            return Response.json({ models: [{ id: "shared", provider: "BackAI" }, { id: "backai-only", provider: "BackAI" }] })
+          }
+          return Response.json({ models: [] })
+        },
+      })
+      const previous = config.backaiRuntimeUrl
+      const previousExtra = config.extraModels
+      config.backaiRuntimeUrl = `http://127.0.0.1:${server.port}`
+      config.extraModels = [{ id: "extra-model", provider: "myopenai", display_name: "Extra" }]
+      const tenant = "tenant-resolve-1"
+      const workspaceId = "ws-resolve-1"
+      const now = Date.now()
+      insertWorkspace({
+        id: workspaceId,
+        tenant_id: tenant,
+        name: "Resolve test",
+        created_at: now,
+        slot: nextWorkspaceSlot(),
+        engine_key: "sk-resolve",
+        engine_password: "resolve-password",
+      })
+      insertWorkspaceProvider({
+        id: "prv-resolve-1",
+        workspace_id: workspaceId,
+        tenant_id: tenant,
+        provider_id: "myopenai",
+        package: "@opencode/ai/providers/openai-compatible",
+        name: "My OpenAI",
+        settings: {},
+        models: {
+          "shared": { name: "Shared (workspace)" },
+          "workspace-model": { name: "Workspace Model" },
+        },
+        is_active: true,
+      })
+      try {
+        const models = await resolveModels({ apiKey: "key-a" }, tenant, workspaceId)
+
+        // backai-only from BackAI, shared from workspace (later group replaces duplicate),
+        // extra-model from extra, workspace-model from workspace provider
+        const ids = new Set(models.map((m) => m.id))
+        expect(ids.has("backai-only")).toBe(true)
+        expect(ids.has("extra-model")).toBe(true)
+        expect(ids.has("workspace-model")).toBe(true)
+
+        // "shared" appears in both BackAI and workspace; workspace (later) wins
+        const shared = models.find((m) => m.id === "shared")
+        expect(shared?.providerID).toBe("myopenai")
+
+        // extra model gets normalized providerID
+        const extraModel = models.find((m) => m.id === "extra-model")
+        expect(extraModel?.providerID).toBe("myopenai")
+        expect(extraModel?.provider).toBe("myopenai")
+      } finally {
+        config.backaiRuntimeUrl = previous
+        config.extraModels = previousExtra
+        db.query("DELETE FROM workspace_providers WHERE workspace_id = ?").run(workspaceId)
+        deleteWorkspaceRow(tenant, workspaceId)
+      }
+    })
+
+    test("resolveModels throws when BackAI catalog unavailable (route returns 502)", async () => {
+      resetBackaiModelCatalogCache()
+      const server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch() {
+          return new Response("unavailable", { status: 502 })
+        },
+      })
+      const previous = config.backaiRuntimeUrl
+      config.backaiRuntimeUrl = `http://127.0.0.1:${server.port}`
+      try {
+        await expect(resolveModels({ apiKey: "key-a" })).rejects.toThrow(
+          /Could not list models/,
+        )
+      } finally {
+        config.backaiRuntimeUrl = previous
+      }
     })
   })
 })

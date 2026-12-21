@@ -127,23 +127,31 @@ For each successful build:
 
 ---
 
-## 5. Disk space requirements
+## 5. Disk space and memory requirements
 
 A clean release build of `opencode-desktop` requires approximately:
 - Cargo target directory: 5–10 GiB (release build with all features)
 - Built .app bundle: ~180–250 MiB (stripped)
 - DMG + ZIP: ~400–500 MiB combined
+- RAM for LTO link step: ≥8GiB (full LTO link of `opencode-desktop` binary)
+- Disk during LTO link: Can use several GiB of temporary files
 
-### Disk space blocker on this host
+### Disk space blocker on this host (two failure phases)
 
 | Measurement | Value |
 |-------------|-------|
-| Disk free at build start | ~5.8 GiB |
-| Disk free after cleanup | ~3.8 GiB |
-| Cargo target dir (partial build) | ~3.7 GiB |
-| Status | **BLOCKED** — insufficient disk for full release build |
+| Disk free at Phase D build start | ~5.8 GiB |
+| Disk free after bun cache cleanup | ~4.3 GiB |
+| Cargo target dir (partial build) | ~3.7 GiB (disk dropped below 200 MiB) |
+| Cargo target dir (second attempt) | ~2.5 GiB (disk dropped below 200 MiB again) |
+| System RAM available during build | ~3GiB free (8GiB total) |
+| Status | **BLOCKED** — insufficient disk AND memory for full release build |
 
-The full `build-app.sh` compilation failed with `No space left on device (os error 28)` when the target directory approached 3.7 GiB and disk dropped below 200 MiB. A complete release build requires regenerating the full target directory plus bundling resources, exceeding available disk.
+### Two-phase build failure
 
-**Required human action:** Free ≥5 GiB of disk space or move the build to a host with adequate storage before the macOS desktop build can complete.
+**Phase 1 — Disk exhaustion:** The `build-app.sh` compilation failed with `No space left on device (os error 28)` when the Cargo target directory reached ~3.7 GiB and disk dropped below 200 MiB.
+
+**Phase 2 — OOM kill:** After cleaning the bun install cache (~11GiB freed), disk rose to ~4.3GiB. The build progressed successfully: ghostty-vt dependency downloaded and compiled, all ~900 crate dependencies compiled. But the final `rustc` LTO link step was killed with `signal: 9, SIGKILL: kill` — the kernel OOM killer terminated `rustc` during the final link of `opencode-desktop` binary. System had only ~186MiB disk free and was memory-constrained.
+
+**Required human action:** Free ≥10GiB of disk space AND ensure ≥8GiB available RAM, or move the build to a host with adequate resources (macOS Apple Silicon with ≥16GiB RAM and ≥50GiB free disk).
 

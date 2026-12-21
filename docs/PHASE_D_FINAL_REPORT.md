@@ -67,16 +67,16 @@ bash apps/desktop/scripts/build-app.sh /tmp/umba-macos-build
 
 **cargo check result:** ✅ PASSED (`Checking opencode-desktop v0.0.1` finished in 7m 30s)
 
-**Full build-app.sh:** FAILED — `No space left on device (os error 28)`
+**Full build-app.sh:** FAILED — OOM-killed during final LTO link (`signal: 9, SIGKILL`)
 
 **Build failure detail:**
-```
-error: failed to build archive at .../libpsychoscript-....rlib: No space left on device (os error 28)
-error: failed to write bytecode to .../rcgu.bc: No space left on device (os error 28)
-```
-The Cargo target directory reached ~3.7 GiB before disk was exhausted (dropped below 200 MiB). Full release build requires 5–10 GiB.
+Two-phase failure:
 
-**Required human action:** Free ≥5 GiB of disk space or move the build to a host with adequate storage.
+1. **Phase 1 — Disk exhaustion:** `No space left on device (os error 28)` when Cargo target directory reached ~3.7 GiB and disk dropped below 200 MiB.
+
+2. **Phase 2 — OOM kill:** After cleaning bun install cache (~11GiB freed), disk rose to ~4.3GiB. Build progressed: ghostty-vt dependency downloaded and compiled successfully, all ~900 crate dependencies compiled. The final `rustc` LTO link step was killed with `signal: 9, SIGKILL: kill` — kernel OOM killer terminated `rustc` during final link of `opencode-desktop` binary. System had ~186MiB disk free and was memory-constrained.
+
+**Required human action:** Free ≥10GiB of disk space AND ensure ≥8GiB available RAM, or move build to host with adequate resources (macOS Apple Silicon with ≥16GiB RAM and ≥50GiB free disk).
 
 **Expected outputs (not yet produced):**
 - `/tmp/umba-macos-build/UMBA CODE Dev.app`
@@ -202,8 +202,8 @@ No artifacts available to link yet. Website (`services/website`, `feature/umba-c
 
 | Blocker | Required action | Owner |
 |---------|----------------|-------|
-| Disk space for macOS build | Free ≥5 GiB or move build to host with adequate storage | User / infrastructure |
-| Complete macOS build | Re-run `build-app.sh` after disk freed | — |
+| Disk space + RAM for macOS build | Free ≥10GiB disk AND ≥8GiB RAM, or move build to host with adequate resources (macOS Apple Silicon, ≥16GiB RAM, ≥50GiB free disk) | User / infrastructure |
+| Complete macOS build | Re-run `build-app.sh` after resources freed | — |
 | Code signing identity | Apple Developer ID certificate | User approval + provisioning |
 | Notarization credentials | Apple notary API key | User approval + provisioning |
 | AI provider credentials | Real provider API key | User approval + secure delivery |

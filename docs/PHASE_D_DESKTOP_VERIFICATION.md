@@ -76,7 +76,7 @@ hdiutil verify /tmp/umba-macos-dist/UMBA-CODE-0.0.0-dev-1-macos-arm64.dmg
 
 | Area | Blocker |
 |------|---------|
-| Full macOS release build | **Disk space exhausted** — `No space left on device (os error 28)` during compilation; target dir reached 3.7 GiB, disk dropped below 200 MiB |
+| Full macOS release build | **OOM-killed during final LTO link** — `rustc` (signal 9: SIGKILL) during `cargo build --profile release --locked -p opencode-desktop --target aarch64-apple-darwin`. System ran out of memory with only ~186MiB disk free. Ghostty-vt dependency was successfully downloaded and compiled, and all ~900 crate dependencies were compiled, but the final `rustc` LTO link step was killed by the kernel OOM killer before producing the `opencode-desktop` binary. |
 | Developer ID signature verification | 0 code signing identities on host |
 | Notarization / Gatekeeper acceptance | No Apple notary credentials |
 | `spctl --assess` acceptance | Ad-hoc signed apps are rejected by Gatekeeper |
@@ -86,16 +86,14 @@ hdiutil verify /tmp/umba-macos-dist/UMBA-CODE-0.0.0-dev-1-macos-arm64.dmg
 
 ### Build failure detail
 
-The `build-app.sh` script failed during `cargo build --profile release --locked -p opencode-desktop --target aarch64-apple-darwin` with:
+The `build-app.sh` script failed during `cargo build --profile release --locked -p opencode-desktop --target aarch64-apple-darwin`:
 
-```
-error: failed to build archive at .../libpsychoscript-....rlib: No space left on device (os error 28)
-error: failed to write bytecode to .../rcgu.bc: No space left on device (os error 28)
-```
+1. **Phase 1 (disk exhaustion):** First attempt failed with `No space left on device (os error 28)` — Cargo target directory reached ~3.7 GiB, disk dropped below 200 MiB.
+2. **Phase 2 (OOM kill):** After freeing disk (cleaned 11GiB bun install cache), build progressed: ghostty-vt dependency downloaded and compiled successfully, all ~900 crate dependencies compiled, but the final `rustc` LTO link step was killed with `signal: 9, SIGKILL: kill` — the kernel OOM killer terminated the process during linking.
 
-The Cargo target directory reached ~3.7 GiB before disk was exhausted. Full release build requires 5–10 GiB.
+The Cargo target directory reached ~450GiB virtual memory during LTO linking. Full release build requires ≥10GiB disk and ≥8GiB RAM for the LTO link step.
 
-**Required human action:** Free ≥5 GiB of disk space or move the build to a host with adequate storage.
+**Required human action:** Free ≥10GiB of disk space and ≥8GiB available RAM, or move the build to a host with adequate resources (macOS Apple Silicon with ≥16GiB RAM and ≥50GiB free disk).
 
 ## 4. Evidence location
 

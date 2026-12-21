@@ -1,0 +1,2 @@
+{"level":"info","time":"2026-12-21T08:36:40.428Z","message":"UMBA_PROVIDER_ENCRYPTION_KEY is unset; using a development key file in the data directory","dataDir":"/tmp/umba-gw-data"}
+{"level":"info","time":"2026-12-21T08:36:40.439Z","message":"UMBA gateway listening","url":"http://0.0.0.0:8088","publicUrl":"http://localhost:8088","backaiRuntime":"http://runtime:8080","backaiCustomerApp":"http://customer-app:3000","desktopAuth":"authorization_code+pkce","dataDir":"/tmp/umba-gw-data"}

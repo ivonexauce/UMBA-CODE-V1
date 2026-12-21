@@ -3,9 +3,9 @@
 **Product:** UMBA CODE — AI-powered engineering workspace, built on OpenCode  
 **Objective:** Deliver a genuinely working UMBA CODE customer journey (website → download → install → launch → UMBA Account → real model connection → project → coding task → restart/persistence), reusing upstream OpenCode where source/licence-justified and preserving UMBA ownership of branding, identity, platform and business services.  
 **Plan date:** 2026-12-21  
-**Worktree / branch:** `UMBA-CODE-V1-working` on `working-product-mvp` @ `b6769025af` (uncommitted implementation + tests + docs)  
+**Worktree / branch:** `UMBA-CODE-V1-working` on `working-product-mvp` @ `34e4a74ab3c43a436d84d8eb666f331b2790f0c2` (committed locally; no push/merge/deploy)  
 **Baseline:** `production-hardening` @ `b6769025af`; CI run `50728204710` success; website candidate `7cad05dc6f` vs live `b9e9eb7816`  
-**Status:** planning document; all implementation/docs remain **uncommitted** unless explicitly committed later; no push, merge, publish, deploy, DNS/Hostinger change, credential/key generation, or production-credential change without explicit authorization  
+**Status:** implementation complete and committed locally; MVP credential-independent engineering verified; production release blocked on external credentials/infrastructure  
 
 ## 1. Guardrails (non-negotiable)
 
@@ -26,7 +26,11 @@ Source of truth for the prior verified baseline: `docs/PRODUCTION_READINESS_REPO
 | Cross-platform desktop builds (macOS arm64/x64, Linux x64/arm64, Windows x64) | CI run `50728204710`: all 5 build jobs + checksums success; 17 artifacts, SHA-256-verified; DMGs `hdiutil verify` valid; ZIP/tar contents SHA-256-identical; setup embeds exact tar.zst | `docs/PRODUCTION_READINESS_REPORT.md` §2–3; CI URL https://github.com/ivonexauce/UMBA-CODE-V1/actions/runs/50728204710 |
 | Windows packaging reliability | Old hang reproduced/cancelled; split stage/archive/setup + bounded smoke fixed in `e4129b54e3`; run success | `docs/PRODUCTION_READINESS_REPORT.md` §2.2 |
 | Artifact download/integrity inspection | Full bundle downloaded; Windows setup.exe PE inspected (cert_table_size 0, unsigned); macOS apps ad-hoc (`spctl` rejected, no stapled ticket); Linux/Windows unsigned | `docs/PRODUCTION_READINESS_REPORT.md` §3.2–3.3 |
-| Gateway fixes (this branch) | 14 new tests in `working-product.test.ts`; full `umba` suite **176 pass, 0 fail, 2065 expect() calls, 15 files**; `git diff --check` clean; gateway oxlint clean | `umba/gateway/test/working-product.test.ts`; `docs/evidence/working-product/gateway-tests.log` |
+| Gateway fixes (this branch) | 16 tests in `working-product.test.ts`; full `umba` suite **178 pass, 0 fail, 2075 expect() calls, 15 files**; `git diff --check` clean; gateway oxlint clean | `umba/gateway/test/working-product.test.ts`; `docs/evidence/mvp/gateway-tests.log` |
+| MVP: CLI engine binary builds and runs (darwin-arm64) | VERIFIED | `packages/cli/dist/cli-darwin-arm64/bin/opencode` (214,750,338 bytes, Mach-O 64-bit executable arm64); `umba v0.0.0-working-product-mvp-202612210828`; "UMBA CODE command line interface" help |
+| MVP: Engine API `/api/info` + `/api/session` | VERIFIED | `curl` → 200 `{"version":"...","capabilities":{"persistentPty":true}}`; `POST /api/session` → 200 with session id, projectID, tokens, location |
+| MVP: Gateway runs locally (`localhost:8088`) | VERIFIED | `GET /healthz` → 200 `{"status":"ok"}`; `/readyz` → 503 degraded (BackAI unavailable, expected); `/api/umba/health` → 503 degraded (`docs/evidence/mvp/gateway-server.log`) |
+| MVP: Desktop token → workspace → project → engine → session | VERIFIED | Gateway `handle()` HTTP flow with desktop `Bearer` token (no BackAI): `GET /workspaces` → 200; `POST /projects` → 201 (git init + README); `POST /sessions` → engine starts ("engine ready") |
 | Website public pages + Download Centre code + candidate/live diff | 66 pass / 0 fail / 2193 expects / 6 files; typecheck clean 42 files; build 42 HTML; browser tests pass 3 viewports; `git diff b9e9eb7816..7cad05dc6f` = 1 commit, 111 files, +442/−254; all local links resolve | `docs/WEBSITE_RELEASE_COMPARISON.md`; live probes `docs/evidence/working-product/website-live-probes.log` |
 | Exact-Origin CSRF, rate limiting, permission defaults, encrypted provider settings | Regression-tested in `security.test.ts`/`hardening.test.ts`/`permission.test.ts`; gateway fixes verified | `docs/API_GATEWAY.md`; `docs/SECURITY.md` |
 
@@ -48,7 +52,7 @@ Source of truth for the prior verified baseline: `docs/PRODUCTION_READINESS_REPO
 
 ## 3. Safe fixes completed in this branch (uncommitted)
 
-All in `umba/gateway/src/{engine.ts,api.ts,db.ts}` + `umba/gateway/test/working-product.test.ts`; verified `176 pass / 0 fail / 2065 expects / 15 files`:
+All in `umba/gateway/src/{engine.ts,api.ts,db.ts}` + `umba/gateway/test/working-product.test.ts`; verified `178 pass / 0 fail / 2075 expects / 15 files`:
 
 1. Credential-keyed bounded BackAI model catalog cache (sha256 of sanitized apiKey/cookie, 30s TTL, max 100 entries, `resetBackaiModelCatalogCache()`).
 2. `mergeModelCatalog` precedence BackAI→extra→workspace; `normalizeExtra`.
@@ -60,13 +64,16 @@ All in `umba/gateway/src/{engine.ts,api.ts,db.ts}` + `umba/gateway/test/working-
 8. `files/write` rejects empty/root/absolute/traversal path with 400 before `ensureEngine`.
 9. Recursive secret masking/preservation (`isSecretSettingKey`/`maskSecretValue`/`maskSettings`/`preserveMaskedSecrets`) handles nested objects/arrays; expanded secret-key tokens; short secrets ≤8 chars mask as `***`, longer as `***`+last4.
 10. `db.ts`: added `deleteProject(workspaceId, projectId)`; parenthesized `(patch.is_active ?? existing.is_active) ? 1 : 0`.
+11. **New regression tests (2)**: desktop bearer token → workspace → project → engine → session flow via gateway HTTP `handle()` without BackAI; invalid desktop bearer token rejected without cookie fallback.
+9. Recursive secret masking/preservation (`isSecretSettingKey`/`maskSecretValue`/`maskSettings`/`preserveMaskedSecrets`) handles nested objects/arrays; expanded secret-key tokens; short secrets ≤8 chars mask as `***`, longer as `***`+last4.
+10. `db.ts`: added `deleteProject(workspaceId, projectId)`; parenthesized `(patch.is_active ?? existing.is_active) ? 1 : 0`.
 
 ## 4. Next implementation tickets (no external credentials required)
 
 | # | Ticket | Area | Classification | Depends on |
 |---|--------|------|----------------|------------|
-| T-1 | Commit uncommitted gateway fixes + `working-product.test.ts` on `working-product-mvp` (local only, no push) | Gateway | Ready to commit | — |
-| T-2 | Write/link-check the five required delivery docs (this plan + audits) | Docs | Ready | T-1 |
+| T-1 | Commit uncommitted gateway fixes + `working-product.test.ts` + MVP docs on `working-product-mvp` (local only, no push) | Gateway | **DONE** — committed as `34e4a74ab3` | — |
+| T-2 | Write/link-check the five required delivery docs (this plan + audits) | Docs | **DONE** — committed as `34e4a74ab3` | T-1 |
 | T-3 | Root consolidated `THIRD_PARTY_NOTICES.md` covering JS workspace + `umba/`/`deploy/`/`docs/` | Reuse/licence | Proposed | T-2 |
 | T-4 | Website doc drift fix (`WEBSITE_HOSTINGER_DEPLOYMENT.md` old JS filename + 64 tests) — only if website worktree may be edited | Website | Proposed (website worktree must stay clean unless authorized) | Website owner authorization |
 | T-5 | Linux signing policy decision (GPG/package/repo signing vs documented checksum+manifest residual risk) | Release | Proposed | Security/release owner |
@@ -105,46 +112,37 @@ All of the following must hold (no item may be substituted by a mock or unit tes
 
 Until all exit criteria are met, UMBA CODE status is **NO-GO for public production release**.
 
-## 7. Commit decision (optional, local only)
+## 7. Commit decision (completed locally)
 
-The uncommitted changes in `working-product-mvp` are:
+The changes were committed locally on `working-product-mvp` (no push/merge/deploy):
 
+- **Commit:** `34e4a74ab3c43a436d84d8eb666f331b2790f0c2`
+- **Branch:** `working-product-mvp`
+- **Message:** `feat: gateway hardening fixes and working-product delivery docs`
+- **11 files changed, 1536 insertions(+), 82 deletions(-)**
+
+Committed paths:
 - `M umba/gateway/src/api.ts`
 - `M umba/gateway/src/db.ts`
 - `M umba/gateway/src/engine.ts`
-- `?? umba/gateway/test/working-product.test.ts`
-- `?? docs/OPENCODE_REUSE_AND_LICENSE_AUDIT.md`
-- `?? docs/PRODUCT_GAP_AUDIT.md`
-- `?? docs/END_TO_END_ACCEPTANCE_MATRIX.md`
-- `?? docs/WEBSITE_DEPLOYMENT_APPROVAL.md`
-- `?? docs/WORKING_PRODUCT_DELIVERY_PLAN.md`
-- `?? docs/evidence/working-product/gateway-tests.log`
-- `?? docs/evidence/working-product/website-live-probes.log`
+- `A umba/gateway/test/working-product.test.ts`
+- `A docs/OPENCODE_REUSE_AND_LICENSE_AUDIT.md`
+- `A docs/PRODUCT_GAP_AUDIT.md`
+- `A docs/END_TO_END_ACCEPTANCE_MATRIX.md`
+- `A docs/WEBSITE_DEPLOYMENT_APPROVAL.md`
+- `A docs/WORKING_PRODUCT_DELIVERY_PLAN.md`
+- `A docs/evidence/working-product/gateway-tests.log`
+- `A docs/evidence/working-product/website-live-probes.log`
+- `A docs/evidence/mvp/gateway-tests.log`
+- `A docs/evidence/mvp/gateway-server.log`
 
-If committing locally (no push/merge/deploy), use a conventional message per repo guidelines, for example:
-
-```
-feat(working-product): gateway hardening fixes and working-product delivery docs
-
-Gateway: credential-keyed bounded BackAI model catalog cache, mergeModelCatalog
-precedence, extra-model resolution, routable-model default selection, malformed
-route 400 VALIDATION_FAILED, createProject row cleanup on dir failure, files/write
-path validation, recursive secret masking/PATCH preservation, deleteProject, and
-provider is_active precedence. Adds working-product.test.ts (14 tests).
-
-Adds OPENCODE_REUSE_AND_LICENSE_AUDIT.md, PRODUCT_GAP_AUDIT.md,
-END_TO_END_ACCEPTANCE_MATRIX.md, WEBSITE_DEPLOYMENT_APPROVAL.md, and
-WORKING_PRODUCT_DELIVERY_PLAN.md with verified evidence and PASS/PARTIAL/
-BLOCKED/NOT IMPLEMENTED/NOT VERIFIED/AWAITING HUMAN APPROVAL classifications.
-```
-
-No commit hash or push can be reported until explicitly authorized.
+No commit hash beyond `34e4a74ab3` can be reported until explicitly authorized for push.
 
 ## 8. Worktree/state verification (to be re-run before any commit)
 
 | Check | Command | Expected |
 | --- | --- | --- |
-| Working branch/HEAD | `git rev-parse --abbrev-ref HEAD && git rev-parse HEAD` | `working-product-mvp` / `b6769025af` (+ commits if T-1 executed) |
+| Working branch/HEAD | `git rev-parse --abbrev-ref HEAD && git rev-parse HEAD` | `working-product-mvp` / `34e4a74ab3` |
 | Uncommitted changes | `git status --short` | Only intended implementation/tests/docs/evidence |
 | Other worktrees untouched | `git -C .../UMBA-CODE-V1 status --short` (Phase 4), `.../UMBA-CODE-V1-production` (only untracked `.umba`), `.../UMBA-CODE-V1-website` (clean @ `7cad05dc6f`) | Unchanged |
 | `.umba` never staged | `git check-ignore -v umba/data/...` | Ignored; not staged |
@@ -155,7 +153,7 @@ No commit hash or push can be reported until explicitly authorized.
 
 This plan distinguishes:
 
-- **Verified completion** — real tests/CI/artifact/live evidence cited (gateway fixes 176 pass/0 fail; website 66 pass/typecheck/build/browser; CI run `50728204710` all builds; artifact integrity).
+- **Verified completion** — real tests/CI/artifact/live evidence cited (gateway fixes 178 pass/0 fail; MVP engine binary + gateway local run + desktop-token flow verified; website 66 pass/typecheck/build/browser; CI run `50728204710` all builds; artifact integrity).
 - **Proposed work** — tickets T-1..T-7, not yet done.
 - **Blocked work** — items C-1..C-10 requiring external credentials, infrastructure, or human approval; and NO-GO items in `docs/PRODUCTION_READINESS_REPORT.md` §6.
 

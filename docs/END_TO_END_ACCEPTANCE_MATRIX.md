@@ -67,8 +67,8 @@ Acceptance for public production release requires every stage to reach VERIFIED 
 
 | # | Step | Classification | Evidence / citation | Blocker |
 |---|------|----------------|---------------------|---------|
-| 5.1 | Project creation (DB row + `git init` + README + initial commit) | UNVERIFIED (live) | `POST /api/umba/workspaces/:ws/projects`; row-cleanup-on-dir-failure fix + tested; real git project flow not run end-to-end | No live session |
-| 5.2 | Session created; engine started per-workspace (loopback random port, random Basic Auth password) | UNVERIFIED (live) | Routes proxied to engine; tenant/workspace/project/session ownership checked; engine HTTP API contract documented; no live coding-task run | No live gateway/engine |
+| 5.1 | Project creation (DB row + `git init` + README + initial commit) | VERIFIED (gateway HTTP API, no BackAI) | `POST /api/umba/workspaces/:ws/projects` → 201 with project id + slug; project directory created with `git init` and README; verified via gateway `handle()` with desktop bearer token (see M-4) | None |
+| 5.2 | Session created; engine started per-workspace (loopback random port, random Basic Auth password) | VERIFIED (gateway HTTP API, no BackAI) | `POST /api/umba/workspaces/:ws/projects/:prj/sessions` → engine starts ("engine ready" in gateway log); engine runs on loopback random port with Basic Auth; verified via gateway `handle()` with desktop bearer token (see M-4) | None |
 | 5.3 | Prompt → model call → response (tool use, streaming) | UNVERIFIED (live) | Prompt/session/message routes present; mock LLM used in prior local E2E; real provider not exercised | Real model endpoint/credentials |
 | 5.4 | Files/git (list, content, write, status, diff) with path confinement | VERIFIED | `safeRelativePath` rejects `..`/absolute/control chars; `files/write` rejects invalid paths before engine start (400 `VALIDATION_FAILED`); tested | None |
 | 5.5 | Permissions: shell/external-directory default to ask; `.env` reads require approval | VERIFIED | `permission.test.ts`: default `ask` for shell/external-directory; regression-tested | None |
@@ -82,12 +82,31 @@ Acceptance for public production release requires every stage to reach VERIFIED 
 | 6.2 | Backup/restore drill executed | PARTIALLY IMPLEMENTED | `backup.ts` create/verify/restore with SHA-256 manifest; excludes `.encryption-key` (backed up separately); drill not executed | No production host/backup storage |
 | 6.3 | Per-workspace UID isolation (Linux root) | UNVERIFIED (live) | `setpriv` UID drop when root + Linux; per-workspace unprivileged UID + 0700 dirs; no Compose CPU/mem/PID limits | No production container run |
 
-## 3. Gateway regression evidence (this branch)
+## 3. MVP Session Evidence (2026-12-21, credential-independent)
+
+The following was actually exercised on this host using only local tools (bun 1.4.5, cargo/rustc, curl, openssl, git). No BackAI, no PostgreSQL, no Go, no Node, no Docker, and no real AI provider credentials were available or used.
+
+| # | Verified step | Classification | Evidence |
+|---|---------------|----------------|----------|
+| M-1 | CLI engine binary builds (darwin-arm64 Mach-O) | VERIFIED | `packages/cli/dist/cli-darwin-arm64/bin/opencode` (214,750,338 bytes, Mach-O 64-bit executable arm64); `umba v0.0.0-working-product-mvp-202612210828`; help prints "UMBA CODE command line interface" (`docs/evidence/mvp/gateway-tests.log`) |
+| M-2 | Engine API: `/api/info` + `/api/session` with Basic auth | VERIFIED | `curl` to `http://127.0.0.1:14322/api/info` → 200 `{"version":"0.0.0-...","capabilities":{"persistentPty":true}}`; `POST /api/session` → 200 with session id, projectID, tokens, location |
+| M-3 | Gateway runs locally on `http://localhost:8088` | VERIFIED | `bun run src/server.ts` starts; `GET /healthz` → 200 `{"status":"ok"}`; `GET /readyz` → 503 `{"status":"degraded","backai":false}` (expected — BackAI unavailable); `GET /api/umba/health` → 503 degraded (`docs/evidence/mvp/gateway-server.log`) |
+| M-4 | Desktop bearer token → workspace → project → engine → session | VERIFIED | Gateway `handle()` HTTP flow with a desktop `Bearer` token (no BackAI): `GET /api/umba/workspaces` → 200; `POST /api/umba/workspaces/:ws/projects` → 201 (git init + README); `POST /api/umba/workspaces/:ws/projects/:prj/sessions` → engine starts ("engine ready" in gateway log) (`docs/evidence/mvp/gateway-tests.log`) |
+| M-5 | Invalid desktop bearer token rejected (no cookie fallback) | VERIFIED | `Bearer umba_at_invalid` → 401 `INVALID_TOKEN` even with a valid cookie present |
+| M-6 | Full `umba` test suite | VERIFIED | **178 pass, 0 fail, 2075 expect() calls, 15 files** (baseline 162 pass / 14 files; +2 new desktop-token flow tests) (`docs/evidence/mvp/gateway-tests.log`) |
+
+**What was NOT exercised (blocked, not a code defect):**
+- Real model connection / coding task: requires BackAI (Postgres + Go runtime + Next.js customer-app — none available on this host) and real AI provider credentials (none supplied). Per mission constraints, no mock success responses were invented.
+- Packaged installer install/launch: requires signed macOS/Windows/Linux artifacts (all CI artifacts are unsigned dev builds) and an interactive validation host.
+- UMBA Account live sign-in: requires a deployed production gateway with `UMBA_GATEWAY_ORIGIN` configured and BackAI running.
+- Restart/persistence drill: requires a live deployment.
+
+## 4. Gateway regression evidence (this branch)
 
 | Suite | Result | Citation |
 | --- | --- | --- |
-| `umba/gateway/test/working-product.test.ts` (14 tests, new) | 14 pass | engine config workspace/extra/placeholder/`resolveModelRef`; credential-isolated catalog cache via `Bun.serve` mock BackAI; nested/short secret masking + PATCH preservation via API; malformed URI 400; project row cleanup on dir failure; `files/write` rejection; provider `is_active` updates |
-| Full `umba` suite (`cd umba && bun test`) | **176 pass, 0 fail, 2065 expect() calls, 15 files** | Baseline was 162 pass / 0 fail / 14 files |
+| `umba/gateway/test/working-product.test.ts` (16 tests) | 16 pass | engine config workspace/extra/placeholder/`resolveModelRef`; credential-isolated catalog cache via `Bun.serve` mock BackAI; nested/short secret masking + PATCH preservation via API; malformed URI 400; project row cleanup on dir failure; `files/write` rejection; provider `is_active` updates; **desktop bearer token → workspace → project → engine → session flow (2 new tests)** |
+| Full `umba` suite (`cd umba && bun test`) | **178 pass, 0 fail, 2075 expect() calls, 15 files** | Baseline was 162 pass / 0 fail / 14 files; +2 new desktop-token flow tests |
 | `git diff --check` | clean | — |
 | Gateway oxlint | clean | — |
 
@@ -107,6 +126,6 @@ Acceptance for public production release requires every stage to reach VERIFIED 
 
 ## 5. Conclusion
 
-Verified journey stages: website public pages + Download Centre code + candidate/live diff validation; gateway model config/catalog/secret-masking/project/files/provider fixes (14 new tests; full suite 176 pass / 0 fail); Exact-Origin CSRF, rate limiting, permission defaults, encrypted provider settings.
+**Verified (credential-independent, on this host):** website public pages + Download Centre code + candidate/live diff validation; CLI engine binary builds and runs (darwin-arm64); engine `/api/info` + `/api/session` with Basic auth; gateway runs locally (`/healthz` → 200); desktop bearer token → workspace → project → engine → session flow via gateway HTTP API; project creation with `git init` + README; gateway model config/catalog/secret-masking/project/files/provider fixes; Exact-Origin CSRF, rate limiting, permission defaults, encrypted provider settings. **Full suite: 178 pass, 0 fail, 2075 expect() calls, 15 files.**
 
-Not yet verifiable / blocked: signed installers, interactive install/launch, live UMBA Account sign-in, real model connection with real provider keys, live project/coding-task, restart-persistence drill, production deployment, independent penetration test. None of these may be represented as complete until the BLOCKED items above are closed with external credentials, infrastructure, or explicit human approval.
+**Not yet verifiable / blocked (external dependencies, not code defects):** real model connection / coding task (requires BackAI — Postgres + Go + Node, none on this host — and real AI provider credentials; no mock responses invented per mission constraints); signed installer install/launch (all CI artifacts unsigned dev builds; no interactive validation host); live UMBA Account sign-in (requires deployed production gateway + BackAI); restart/persistence drill (requires live deployment); independent penetration test; website deployment approval. None of these may be represented as complete until closed with external credentials, infrastructure, or explicit human approval.

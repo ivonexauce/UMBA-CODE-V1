@@ -60,6 +60,7 @@ jobs:
   meta:
     name: resolve version and channel
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.meta.outputs.version }}
       channel: ${{ steps.meta.outputs.channel }}
@@ -94,6 +95,7 @@ jobs:
   validate:
     name: validate (tests + guardrails)
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,6 +126,7 @@ jobs:
           - arch: x64
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
     env:
       OPENCODE_RUNE_VERSION: ${{ needs.meta.outputs.version }}
       OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.meta.outputs.channel }}
@@ -173,6 +176,7 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
     env:
       OPENCODE_RUNE_VERSION: ${{ needs.meta.outputs.version }}
       OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.meta.outputs.channel }}
@@ -220,7 +224,8 @@ jobs:
   build-windows:
     name: build Windows (x64)
     needs: meta
-    runs-on: windows-2022
+    runs-on: windows-2025
+    timeout-minutes: 120
     env:
       OPENCODE_RUNE_VERSION: ${{ needs.meta.outputs.version }}
       OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.meta.outputs.channel }}
@@ -240,13 +245,41 @@ jobs:
         working-directory: packages/desktop
         shell: pwsh
         run: bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$env:OPENCODE_RUNE_VERSION"
-      - name: Package Windows installers
+      - name: Build Windows desktop stage
         working-directory: packages/desktop
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\out" | Out-Null
-          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP\out" -Arch x64 -Profile release-thin
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP\stage" -Arch x64 -Profile release-thin -StageOnly
+      - name: Create Windows archives
+        working-directory: packages/desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $stage = Join-Path "$env:RUNNER_TEMP" 'stage\stage'
+          $out = Join-Path "$env:RUNNER_TEMP" 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $stem = "UMBA-CODE-Rune-$env:OPENCODE_RUNE_VERSION-windows-x64"
+          $zip = Join-Path $out "$stem.zip"
+          $tarZst = Join-Path $out "$stem.tar.zst"
+          Write-Host "creating $zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Fastest, $false)
+          $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
+          $zstLevel = if ($env:OPENCODE_RUNE_BUILD_CHANNEL -eq 'stable') { 19 } else { 3 }
+          Write-Host "creating $tarZst"
+          & "$env:SystemRoot\System32\tar.exe" --format paxr --zstd --options "zstd:compression-level=$zstLevel,zstd:threads=0" -cf $tarZst -C $stage -- @entries
+          if ($LASTEXITCODE -ne 0) { throw "creating $tarZst failed" }
+          Get-ChildItem -LiteralPath $out | Select-Object Name, Length
+      - name: Build Windows setup
+        working-directory: packages/desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stem = "UMBA-CODE-Rune-$env:OPENCODE_RUNE_VERSION-windows-x64"
+          $out = Join-Path "$env:RUNNER_TEMP" 'out'
+          apps/installer/scripts/package.ps1 -Out $out -Arch x64 -Profile release-thin -Payload (Join-Path $out "$stem.tar.zst")
+          Get-ChildItem -LiteralPath $out | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: umba-windows-x64
@@ -258,6 +291,7 @@ jobs:
     needs: [meta, build-macos]
     if: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && (inputs.sign || (inputs.publish && needs.meta.outputs.channel == 'stable'))) }}
     runs-on: macos-15
+    timeout-minutes: 90
     environment:
       name: release
       url: https://github.com/${{ github.repository }}/releases
@@ -355,6 +389,7 @@ jobs:
     needs: [meta, build-macos, build-linux, build-windows, sign-macos]
     if: ${{ always() && needs.meta.result == 'success' && needs.build-macos.result == 'success' && needs.build-linux.result == 'success' && needs.build-windows.result == 'success' && (needs.sign-macos.result == 'success' || needs.sign-macos.result == 'skipped') }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -410,6 +445,7 @@ jobs:
     name: sign and publish draft release (approval required)
     needs: [meta, checksums, sign-macos]
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     if: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     environment:
       name: release

@@ -226,7 +226,28 @@ if ($Payload) {
                 New-Item -ItemType Directory -Force $smokeRaw | Out-Null
                 $env:LLVM_PROFILE_FILE = Join-Path $smokeRaw 'version-%m-%p.profraw'
             }
-            $reported = (& $exe --version | Out-String).Trim()
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $exe
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            [void]$psi.ArgumentList.Add('--version')
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            try {
+                $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+                $stderrTask = $proc.StandardError.ReadToEndAsync()
+                if (-not $proc.WaitForExit(120000)) {
+                    try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
+                    throw 'opencode-desktop --version timed out after 120 seconds'
+                }
+                $reported = $stdoutTask.GetAwaiter().GetResult().Trim()
+                $versionErr = $stderrTask.GetAwaiter().GetResult().Trim()
+                if ($proc.ExitCode -ne 0) {
+                    throw "opencode-desktop --version exited with code $($proc.ExitCode): $versionErr"
+                }
+            } finally {
+                $proc.Dispose()
+            }
         } finally {
             if ($null -eq $prevLlvmProfile) {
                 Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction SilentlyContinue
@@ -262,9 +283,12 @@ if ($Payload) {
 
     $zip = Join-Path $Out "$stem.zip"
     Remove-Item -Force $zip -ErrorAction SilentlyContinue
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+    Write-Host "creating $zip"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Fastest, $false)
     $tarZst = Join-Path $Out "$stem.tar.zst"
     Remove-Item -Force $tarZst -ErrorAction SilentlyContinue
+    Write-Host "creating $tarZst"
     $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
     $zstLevel = if ($channel -eq 'stable') { 19 } else { 3 }
     & "$env:SystemRoot\System32\tar.exe" --format paxr --zstd --options "zstd:compression-level=$zstLevel,zstd:threads=0" -cf $tarZst -C $stage -- @entries
@@ -275,6 +299,7 @@ if ($Payload) {
     if ($isRelease -and $symbols) { Copy-Item (Join-Path $appBin $(if ($thin) { 'opencode_desktop_app.pdb' } else { 'opencode_desktop.pdb' })) $Out }
 }
 
+Write-Host "building Windows setup for $stem"
 $env:OPENCODE_RUNE_SETUP_PAYLOAD = $embed
 try {
     Invoke-Cargo (@('build', '-p', 'opencode-rune-setup') + $flags)

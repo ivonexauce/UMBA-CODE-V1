@@ -1,0 +1,52 @@
+# Live website probes (2026-12-21, read-only)
+
+## HEAD https://code.umbaconsulting.com/
+HTTP/2 200 
+date: Mon, 21 Dec 2026 06:12:12 GMT
+content-type: text/html; charset=utf-8
+vary: Accept-Encoding
+content-security-policy: default-src 'self'; script-src 'self' 'sha256-TfUL0tPpi6CjnJ+mWT48RFqx3K1jbB0v/07i68dBpGM='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+cross-origin-opener-policy: same-origin
+strict-transport-security: max-age=31536000; includeSubDomains
+cache-control: no-cache
+x-robots-tag: index, follow
+platform: hostinger
+panel: hpanel
+content-security-policy: upgrade-insecure-requests
+server: hcdn
+alt-svc: h3=":443"; ma=86400
+x-hcdn-request-id: 805b4cd349189b609b94b8bfd53aba0f-mum-edge14
+x-hcdn-cache-status: DYNAMIC
+x-hcdn-upstream-rt: 0.011
+
+
+## GET https://code.umbaconsulting.com/api/umba/health
+HTTP/2 503 
+date: Mon, 21 Dec 2026 06:12:12 GMT
+content-type: application/json; charset=utf-8
+content-length: 162
+content-security-policy: default-src 'self'; script-src 'self' 'sha256-TfUL0tPpi6CjnJ+mWT48RFqx3K1jbB0v/07i68dBpGM='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+cross-origin-opener-policy: same-origin
+strict-transport-security: max-age=31536000; includeSubDomains
+cache-control: no-store
+platform: hostinger
+panel: hpanel
+content-security-policy: upgrade-insecure-requests
+server: hcdn
+alt-svc: h3=":443"; ma=86400
+x-hcdn-request-id: ab6cdd076090a9d476a6d9ff6da78818-mum-edge11
+
+{"error":{"code":"GATEWAY_NOT_CONFIGURED","message":"No UMBA Gateway is configured for this deployment. Set UMBA_GATEWAY_ORIGIN to proxy /api/* on this origin."}}
+
+## Static bundle probes
+GET /static/index-DS5WIhJM.js -> 200
+GET /static/index-BYgbPM_p.js -> 404
+GET /robots.txt -> 200

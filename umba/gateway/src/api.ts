@@ -3,6 +3,7 @@ import { rmSync } from "node:fs"
 import { billingMeters, entitlements, meKeys, type Identity } from "./backai"
 import { config, logError, logInfo } from "./config"
 import {
+  deleteProject,
   deleteWorkspaceProvider,
   deleteWorkspaceRow,
   getProject,
@@ -89,8 +90,13 @@ function matchRoute(method: string, rest: string[]): { handler: RouteHandler; pa
     let matched = true
     for (let i = 0; i < rest.length; i++) {
       const segment = candidate.segments[i]!
-      if (segment.startsWith(":")) params[segment.slice(1)] = decodeURIComponent(rest[i]!)
-      else if (segment !== rest[i]) {
+      if (segment.startsWith(":")) {
+        try {
+          params[segment.slice(1)] = decodeURIComponent(rest[i]!)
+        } catch {
+          throw new HttpError(400, "VALIDATION_FAILED", "Invalid URL encoding")
+        }
+      } else if (segment !== rest[i]) {
         matched = false
         break
       }
@@ -343,7 +349,12 @@ route("POST", "workspaces/:ws/projects", async ({ req, identity, params }) => {
   try {
     await createProjectDir(workspace, project)
   } catch (error) {
-    rmSync(projectDir(workspace.id, project), { recursive: true, force: true })
+    deleteProject(workspace.id, project.id)
+    try {
+      rmSync(projectDir(workspace.id, project), { recursive: true, force: true })
+    } catch {
+      // Preserve the original directory-creation failure after removing the database row.
+    }
     throw error
   }
   logInfo("project created", { workspaceId: workspace.id, projectId: project.id, tenantId: identity.tenantId })
@@ -645,41 +656,102 @@ route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/diff", async ({ i
 
 // ─── provider management (workspace-scoped) ──────────────────────────────────
 
-function isSecretSettingKey(key: string): boolean {
-  const lower = key.toLowerCase()
-  return lower.includes("key") || lower.includes("secret") || lower.includes("token") || lower.includes("password")
+const secretSettingTokens = new Set([
+  "key",
+  "keys",
+  "secret",
+  "secrets",
+  "token",
+  "tokens",
+  "password",
+  "passwords",
+  "passwd",
+  "passphrase",
+  "authorization",
+  "credential",
+  "credentials",
+  "cookie",
+  "cookies",
+  "auth",
+  "signature",
+  "private",
+  "cert",
+  "certificate",
+  "bearer",
+])
+
+export function isSecretSettingKey(key: string): boolean {
+  const tokens = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+  if (tokens.some((token) => secretSettingTokens.has(token))) return true
+  const compact = tokens.join("")
+  return ["apikey", "secretkey", "accesstoken", "refreshtoken", "idtoken", "authtoken", "password", "passphrase", "authorization", "credential", "cookie"].some(
+    (token) => compact.includes(token),
+  )
 }
 
-function maskSecretValue(value: string): string {
-  return value.length > 0 ? `***${value.slice(-4)}` : ""
+export function maskSecretValue(value: string): string {
+  if (value.length === 0) return ""
+  if (value.length <= 8) return "***"
+  return `***${value.slice(-4)}`
 }
 
-function maskSettings(settings: Record<string, unknown>): Record<string, unknown> {
-  const masked: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(settings)) {
-    if (isSecretSettingKey(key)) {
-      masked[key] = typeof value === "string" ? maskSecretValue(value) : ""
-    } else {
-      masked[key] = value
+function maskSettingValue(value: unknown, secretContext = false): unknown {
+  if (typeof value === "string") return secretContext ? maskSecretValue(value) : value
+  if (Array.isArray(value)) return value.map((item) => maskSettingValue(item, secretContext))
+  if (typeof value === "object" && value !== null) {
+    const masked: Record<string, unknown> = {}
+    for (const [key, child] of Object.entries(value)) {
+      masked[key] = maskSettingValue(child, secretContext || isSecretSettingKey(key))
     }
+    return masked
   }
-  return masked
+  return secretContext ? "" : value
+}
+
+export function maskSettings(settings: Record<string, unknown>): Record<string, unknown> {
+  return maskSettingValue(settings) as Record<string, unknown>
+}
+
+function preserveSettingValue(incoming: unknown, existing: unknown, secretContext = false): unknown {
+  if (typeof incoming === "string") {
+    if (
+      secretContext &&
+      typeof existing === "string" &&
+      incoming.startsWith("***") &&
+      maskSecretValue(existing) === incoming
+    ) {
+      return existing
+    }
+    return incoming
+  }
+  if (Array.isArray(incoming)) {
+    const existingArray = Array.isArray(existing) ? existing : []
+    return incoming.map((item, index) => preserveSettingValue(item, existingArray[index], secretContext))
+  }
+  if (typeof incoming === "object" && incoming !== null) {
+    const existingObject =
+      typeof existing === "object" && existing !== null && !Array.isArray(existing)
+        ? (existing as Record<string, unknown>)
+        : {}
+    const merged: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(incoming)) {
+      merged[key] = preserveSettingValue(value, existingObject[key], secretContext || isSecretSettingKey(key))
+    }
+    return merged
+  }
+  return incoming
 }
 
 /** Keep the stored secret when the client echoes back the masked placeholder. */
-function preserveMaskedSecrets(
+export function preserveMaskedSecrets(
   incoming: Record<string, unknown>,
   existing: Record<string, unknown>,
 ): Record<string, unknown> {
-  const merged: Record<string, unknown> = { ...incoming }
-  for (const [key, value] of Object.entries(incoming)) {
-    if (!isSecretSettingKey(key) || typeof value !== "string") continue
-    const previous = existing[key]
-    if (typeof previous === "string" && value.startsWith("***") && maskSecretValue(previous) === value) {
-      merged[key] = previous
-    }
-  }
-  return merged
+  return preserveSettingValue(incoming, existing) as Record<string, unknown>
 }
 
 function publicProvider(provider: WorkspaceProviderRow) {
@@ -865,6 +937,7 @@ route("POST", "workspaces/:ws/projects/:projectId/files/write", async ({ req, id
   const rawPath = url.searchParams.get("path") ?? ""
   const relative = safeRelativePath(rawPath)
   if (relative === null) throw new HttpError(400, "VALIDATION_FAILED", "Invalid file path")
+  if (!relative) throw new HttpError(400, "VALIDATION_FAILED", "path is required")
   const engine = await ensureEngine(workspace, identity.tenantId)
   const body = await req.arrayBuffer()
   return relayJson(
@@ -908,11 +981,11 @@ export async function handleUmbaApi(
     }
   }
   const rest = url.pathname.split("/").filter(Boolean).slice(2)
-  const match = matchRoute(req.method, rest)
-  if (!match) {
-    return errorResponse(404, "NOT_FOUND", "Unknown UMBA API endpoint")
-  }
   try {
+    const match = matchRoute(req.method, rest)
+    if (!match) {
+      return errorResponse(404, "NOT_FOUND", "Unknown UMBA API endpoint")
+    }
     return await match.handler({ req, url, identity, cookie, params: match.params })
   } catch (error) {
     if (error instanceof HttpError) return errorResponse(error.status, error.code, error.message)

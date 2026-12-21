@@ -1,0 +1,40 @@
+bun test v1.4.5 (a7733435c)
+
+tests/desktop-deploy-phase3.test.ts:
+.umba/backai not present on this host; Compose prod render requires the pinned BackAI checkout.
+
+gateway/test/security.test.ts:
+{"level":"info","time":"2026-12-21T06:12:12.089Z","message":"workspace created","workspaceId":"ws_7dafdffb9995","tenantId":"tenant-csrf"}
+{"level":"error","time":"2026-12-21T06:12:12.090Z","message":"identity check failed","error":"ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"level":"error","time":"2026-12-21T06:12:12.099Z","message":"backai auth proxy failed","error":"ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+
+gateway/test/desktop-auth.test.ts:
+{"level":"info","time":"2026-12-21T06:12:12.104Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.107Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.110Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.110Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.111Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.112Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.112Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.113Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.113Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.114Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.114Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.115Z","message":"desktop auth session revoked","sessionId":"das_amfFv23ug2agFmN2V11qDJHJ"}
+{"level":"info","time":"2026-12-21T06:12:12.115Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-21T06:12:12.115Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+
+gateway/test/working-product.test.ts:
+{"level":"info","time":"2026-12-21T06:12:12.122Z","message":"workspace provider created","workspaceId":"ws_b19fdbd3b82b","providerId":"myopenai","tenantId":"tenant-provider_520a0d2feae6"}
+{"level":"info","time":"2026-12-21T06:12:12.123Z","message":"workspace provider updated","workspaceId":"ws_b19fdbd3b82b","providerId":"myopenai","tenantId":"tenant-provider_520a0d2feae6"}
+{"level":"info","time":"2026-12-21T06:12:12.123Z","message":"workspace provider updated","workspaceId":"ws_b19fdbd3b82b","providerId":"myopenai","tenantId":"tenant-provider_520a0d2feae6"}
+{"level":"error","time":"2026-12-21T06:12:12.125Z","message":"api handler failed","path":"/api/umba/workspaces/ws_b949557a95f6/projects","method":"POST","error":"ENOTDIR: not a directory, mkdir '/Users/umbaconsultingengineers/UMBA-CODE-V1-working/umba/data/workspaces/ws_b949557a95f6/projects/doomed'"}
+
+gateway/test/hardening.test.ts:
+{"level":"error","time":"2026-12-21T06:12:12.140Z","message":"backai auth proxy failed","error":"getaddrinfo ENOTFOUND customer-app"}
+{"level":"error","time":"2026-12-21T06:12:12.146Z","message":"backai auth proxy failed","error":"getaddrinfo ENOTFOUND customer-app"}
+
+ 176 pass
+ 0 fail
+ 2065 expect() calls
+Ran 176 tests across 15 files. [1153.00ms]

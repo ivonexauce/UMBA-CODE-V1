@@ -244,6 +244,11 @@ export function getProject(workspaceId: string, projectId: string): ProjectRow |
   )
 }
 
+export function deleteProject(workspaceId: string, projectId: string): boolean {
+  const result = db.query("DELETE FROM projects WHERE workspace_id = ? AND id = ?").run(workspaceId, projectId)
+  return (result.changes ?? 0) > 0
+}
+
 export function projectSlugExists(workspaceId: string, slug: string): boolean {
   const row = db
     .query<{ n: number }, [string, string]>("SELECT COUNT(*) AS n FROM projects WHERE workspace_id = ? AND slug = ?")
@@ -465,7 +470,7 @@ export function updateWorkspaceProvider(
     patch.name ?? existing.name,
     settings_enc,
     JSON.stringify(models),
-    patch.is_active ?? existing.is_active ? 1 : 0,
+    (patch.is_active ?? existing.is_active) ? 1 : 0,
     now,
     tenantId,
     workspaceId,

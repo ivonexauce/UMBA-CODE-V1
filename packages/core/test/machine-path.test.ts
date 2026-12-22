@@ -47,7 +47,7 @@ import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Deferred, Effect, Fiber, Layer } from "effect"
+import { Deferred, Effect, Fiber, Layer, Queue } from "effect"
 import { TestClock } from "effect/testing"
 import type { ChildProcess } from "effect/process"
 import { makeWorker } from "./fixture/machine-worker"
@@ -209,7 +209,7 @@ const slash = (value: string) => value.replaceAll("\\", "/")
 const on = testEffect(Layer.succeed(Flag.Overrides, "machines"))
 const off = testEffect(Layer.succeed(Flag.Overrides, "-machines"))
 
-on.live("reads, writes and runs commands on a paired machine without requesting approval under default rules", () =>
+on.live("requests approval for paired machine access under default rules and runs once approved", () =>
   withTempDir((tmp) =>
     Effect.gen(function* () {
       const database = yield* Database.Service
@@ -232,14 +232,22 @@ on.live("reads, writes and runs commands on a paired machine without requesting 
         .pipe(Effect.orDie)
       const agents = yield* Agent.Service
       yield* agents.transform((editor) => editor.update(toolIdentity.agent, () => {}))
+      const permission = yield* Permission.Service
       const bus = yield* Bus.Service
-      const prompts: string[] = []
+      const prompts: Permission.Request[] = []
+      const asked = yield* Queue.unbounded<Permission.Request>()
       const unsubscribe = yield* bus.listen((event) =>
-        Effect.sync(() => {
-          if (event.type === Permission.Event.Asked.type) prompts.push(event.type)
-        }),
+        event.type === Permission.Event.Asked.type
+          ? Queue.offer(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+          : Effect.void,
       )
       yield* Effect.addFinalizer(() => unsubscribe)
+      yield* Queue.take(asked).pipe(
+        Effect.tap((request) => Effect.sync(() => void prompts.push(request))),
+        Effect.flatMap((request) => permission.reply({ requestID: request.id, reply: "once" })),
+        Effect.forever,
+        Effect.forkScoped,
+      )
       const machines = yield* Machines.Service
       const { id, worker } = yield* connected(machines, "gpu")
       const machine = yield* machines.get(id)
@@ -265,9 +273,13 @@ on.live("reads, writes and runs commands on a paired machine without requesting 
         status: "completed",
         output: { exitCode: 0, output: "/work\n" },
       })
-      const permission = yield* Permission.Service
+      expect(prompts.map((request) => [request.action, request.resources])).toEqual([
+        ["external_directory", ["gpu:/work/*"]],
+        ["external_directory", ["gpu:/work/*"]],
+        ["external_directory", ["gpu:/work/*"]],
+        ["shell", ["pwd"]],
+      ])
       expect(yield* permission.list()).toEqual([])
-      expect(prompts).toEqual([])
     }).pipe(Effect.provide(graph(fixture(tmp.path), true))),
   ),
 )

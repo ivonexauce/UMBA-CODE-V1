@@ -75,6 +75,14 @@ jobs:
         with:
           cache: ${{ !inputs.release_gate && 'true' || 'false' }}
 
+      - name: Install ripgrep
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v rg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ripgrep
+          fi
+
       - name: Test Effect simplification rules
         if: runner.os == 'Linux' && !inputs.packages
         run: bun run test:effect-simplification-rules

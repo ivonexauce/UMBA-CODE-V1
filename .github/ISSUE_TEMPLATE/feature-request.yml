@@ -1,19 +1,29 @@
-name: 🚀 Feature Request
-description: Suggest an idea, feature, or enhancement
-title: "[FEATURE]:"
-
+name: Feature request
+description: Suggest an enhancement for UMBA CODE
+labels: ["enhancement"]
 body:
   - type: checkboxes
     id: verified
     attributes:
-      label: Feature hasn't been suggested before.
+      label: Before submitting
       options:
-        - label: I have verified this feature I'm about to request hasn't been suggested before.
+        - label: I searched existing issues and this has not been requested before.
+          required: true
+        - label: This request does not contain credentials or security-sensitive details.
           required: true
 
   - type: textarea
+    id: problem
     attributes:
-      label: Describe the enhancement you want to request
-      description: What do you want to change or add? What are the benefits of implementing this? Try to be detailed so we can understand your request better :)
+      label: Problem or use case
+      description: What problem are you trying to solve, and who benefits?
     validations:
       required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you want. Note any alternatives you considered.
+    validations:
+      required: false

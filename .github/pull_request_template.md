@@ -1,29 +1,36 @@
-### Issue for this PR
+# UMBA CODE pull request
+
+## Summary
+
+Describe the change, why it is needed, and the user or operator impact.
+
+## Type of change
+
+- [ ] Bug fix
+- [ ] Security fix or hardening
+- [ ] New feature
+- [ ] Documentation
+- [ ] CI / build / release engineering
+- [ ] Refactor or tests
+
+## Linked issue
 
 Closes #
 
-### Type of change
+## How this was verified
 
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Refactor / code improvement
-- [ ] Documentation
+List the exact commands or manual checks run and their results.
 
-### What does this PR do?
+## Security and deployment checklist
 
-Please provide a description of the issue, the changes you made to fix it, and why they work. It is expected that you understand why your changes work and if you do not understand why at least say as much so a maintainer knows how much to value the PR.
+- [ ] No secrets, credentials, `.env` files, or personal data are included
+- [ ] No unrelated changes are included
+- [ ] Tests and type checks pass locally (or N/A is explained)
+- [ ] Website `dist/` regenerated if `services/website/` changed
+- [ ] Deployment, rollback and environment-variable impact documented if applicable
+- [ ] Generated or ignored files are not committed
 
-**If you paste a large clearly AI generated description here your PR may be IGNORED or CLOSED!**
+## Screenshots / recordings
 
-### How did you verify your code works?
-
-### Screenshots / recordings
-
-_If this is a UI change, please include a screenshot or recording._
-
-### Checklist
-
-- [ ] I have tested my changes locally
-- [ ] I have not included unrelated changes in this PR
-
-_If you do not follow this template your PR will be automatically rejected._
+If this changes the website or desktop UI, include before/after evidence with any
+personal data redacted.

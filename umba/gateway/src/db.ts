@@ -151,10 +151,10 @@ for (const suffix of ["-wal", "-shm"]) {
   const file = `${dbPath}${suffix}`
   if (existsSync(file)) chmodSync(file, 0o600)
 }
+const SECRET_PREFIX = "enc:v1:"
+
 // Existing databases may predate at-rest encryption; seal workspace credentials before serving.
 migrateWorkspaceSecrets()
-
-const SECRET_PREFIX = "enc:v1:"
 
 function sealSecret(value: string): string {
   if (value === "") return ""

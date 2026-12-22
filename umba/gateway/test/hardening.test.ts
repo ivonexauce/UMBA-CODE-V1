@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -332,6 +333,35 @@ describe("gateway backup and restore", () => {
       expect(existsSync(join(restored, ".encryption-key"))).toBe(false)
       expect(() => restoreGatewayBackup(backupDir, restored)).toThrow("not empty")
       expect(restoreGatewayBackup(backupDir, restored, { force: true }).restored).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test("backs up a WAL-mode database after a clean shutdown removed its sidecar files", () => {
+    const root = tempDir("umba-backup-wal-")
+    const dataDir = join(root, "data")
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 })
+    const dbPath = join(dataDir, "umba.sqlite")
+    const seed = new Database(dbPath)
+    seed.exec("PRAGMA journal_mode = WAL;")
+    seed.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    seed.query("INSERT INTO settings (key, value) VALUES (?, ?)").run("theme", "dark")
+    seed.exec("PRAGMA wal_checkpoint(TRUNCATE);")
+    seed.close()
+    for (const suffix of ["-wal", "-shm"]) {
+      if (existsSync(`${dbPath}${suffix}`)) unlinkSync(`${dbPath}${suffix}`)
+    }
+    const backupDir = join(root, "backup")
+    const restored = join(root, "restored")
+    try {
+      const manifest = createGatewayBackup(dataDir, backupDir)
+      expect(manifest.sqlite).toEqual({ present: true, integrity: "ok" })
+      expect(verifyGatewayBackup(backupDir)).toMatchObject({ ok: true, errors: [] })
+      restoreGatewayBackup(backupDir, restored)
+      const db = new Database(join(restored, "umba.sqlite"), { readonly: true })
+      expect(db.query<{ value: string }, []>("SELECT value FROM settings WHERE key = 'theme'").get()?.value).toBe("dark")
+      db.close()
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

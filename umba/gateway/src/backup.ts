@@ -119,8 +119,12 @@ export function createGatewayBackup(dataDir: string, outputDir: string): BackupM
     }
 
     // `.encryption-key` is deliberately excluded and must be backed up separately.
+    // Open the source read-write so SQLite can attach to a WAL-mode database even
+    // when no -shm/-wal files exist yet (a cleanly stopped gateway leaves none).
+    // The only statement executed is VACUUM INTO, which reads the source and writes
+    // the staged snapshot.
     const snapshot = join(stage, "umba.sqlite")
-    const sourceDb = new Database(dbPath, { readonly: true })
+    const sourceDb = new Database(dbPath)
     try {
       sourceDb.exec(`VACUUM INTO ${quoteSqlString(snapshot)}`)
     } finally {

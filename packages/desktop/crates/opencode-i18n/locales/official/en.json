@@ -1875,7 +1875,7 @@
   "settings.about.trademark": "OpenCode is a registered trademark of Anomaly Innovations, Inc. UMBA CODE is an independent distribution.",
   "settings.about.typeset": "Typeset in Inter and OpenMono",
   "settings.about.version": "Version {{version}}",
-  "settings.about.website": "github.com/anomalyco/opencode",
+  "settings.about.website": "https://github.com/ivonexauce/UMBA-CODE-V1",
   "settings.about.writtenByNames": "Written by {{names}}",
   "settings.appearance.description": "Customize theme and fonts",
   "settings.appearance.row.reduceMotion.description": "Reduce animations or match your system",

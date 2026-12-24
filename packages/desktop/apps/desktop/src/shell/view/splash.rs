@@ -463,6 +463,10 @@ fn wordmark_shape(color: Color, progress: f32) -> Shape {
 /// Renders the full-window first-launch splash overlay while `Hydrating`, `FinishingDraw`, or
 /// `Fading`; returns `None` once revealed so returning users incur zero layout or paint overhead.
 pub(super) fn view(s: &App, p: &Pal, cx: &Cx<App>, safe: [f32; 4], reduced_motion: bool) -> Option<El> {
+    // The first-launch welcome takes over the window immediately; no splash overlay covers it.
+    if super::welcome::should_show(s) {
+        return None;
+    }
     let slot = s.kernel.slots.try_untracked(&SPLASH)?;
     let now = Instant::now();
     let mut state = slot.state.get();

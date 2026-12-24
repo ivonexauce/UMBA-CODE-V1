@@ -4,7 +4,7 @@
   "section.account": "Account",
   "loading.description": "Checking the saved UMBA session…",
   "signedOut.title": "Not signed in",
-  "signedOut.description": "Sign in with your UMBA Account to connect UMBA CODE on this device. Sign-in opens in your system browser.",
+  "signedOut.description": "Continue using UMBA CODE without an account. Sign in to connect additional UMBA services.",
   "signedIn.title": "Signed in as {{account}}",
   "signedIn.description": "Connected through your UMBA Account (tenant {{tenant}}).",
   "signingIn.title": "Waiting for browser sign-in",

@@ -44,6 +44,7 @@ pub(crate) mod splash;
 pub(crate) mod tab_strip;
 pub(crate) mod tab_preview;
 mod titlebar;
+pub(crate) mod welcome;
 mod window_slots;
 
 pub(crate) use chrome::*;
@@ -235,6 +236,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
             crate::stories::page(s, p, st)
         }
         None if s.window.is_settings() => settings_window::shell(s, cx),
+        None if welcome::should_show(s) => welcome::view(s, p, cx),
         None if crate::servers::connect_screen::should_show(s) => crate::servers::connect_screen::view(s, p, cx),
         None => shell(s, cx, zoom),
     };

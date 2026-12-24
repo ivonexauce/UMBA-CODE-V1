@@ -332,7 +332,10 @@ fn needs_screen(s: &App) -> Option<Option<String>> {
     }
     let all = super::registry::list(s);
     if all.is_empty() {
-        return Some(None);
+        // Desktop with a controllable local server never requires a remote connection: absence
+        // of configured servers is local mode (and auto-recovers below if local was left off),
+        // never the pairing screen. Web builds without a local slot still show pairing.
+        return (!super::has_local_server_slot()).then_some(None);
     }
     if all.len() != 1 {
         return None;
@@ -369,6 +372,18 @@ fn initial_pair_error(url: Option<&str>) -> Option<Error> {
 /// Syncs `CONNECT_SCREEN` open/closed state with the server registry and controller auth state,
 /// gated on O(1) registry/runtime change stamps so steady frames never rebuild or clone the list.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
+    // No remote server is configured, so the local "This computer" engine is the default path:
+    // undo a stale `disableLocalServer` preference instead of stranding startup on pairing.
+    if s.live()
+        && crate::storage::is_ready()
+        && super::has_local_server_slot()
+        && super::local_server_disabled()
+        && !super::local_server_forced_disabled()
+        && super::registry::list(s).is_empty()
+    {
+        s.set_disable_local_server(false, tx);
+        return true;
+    }
     let stamp = sync_stamp(s);
     let c = s.kernel.slots.get_or_default_untracked(&CONNECT_SCREEN);
     if c.synced_stamp.get() == Some(stamp) {

@@ -2,10 +2,11 @@
 // Fails when a GUI package file this branch adds or edits has any oxlint problem, including warn-level rules (anti-slop):
 // a change that touches a file leaves the whole file clean. Untouched files and other packages are not checked.
 // Usage: bun script/lint-changed.ts [base-ref] [--committed]
-//   (default base: merge base with upstream/dev, origin/dev, or dev)
+//   (default base: merge base with origin/main, origin/dev, dev, or upstream/dev — only refs related to HEAD)
 // --committed (the pre-push hook): only files changed in commits since the base, so uncommitted or untracked work in
-// progress doesn't block a push it isn't part of, and a clone without a dev ref skips the check instead of failing.
+// progress doesn't block a push it isn't part of, and a checkout without a related base ref skips the check.
 import { $ } from "bun"
+import { resolveBase } from "./lint-changed-base"
 
 type Diagnostic = {
   message: string
@@ -15,7 +16,7 @@ type Diagnostic = {
 }
 
 const committed = process.argv.includes("--committed")
-const base = await resolveBase(process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? process.env.LINT_BASE)
+const base = await resolveBase(process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? process.env.LINT_BASE, committed)
 // -M100% reports only exact moves as renames, so a moved file is linted only once its content changes.
 const tracked = (
   await $`git diff --name-only -M100% --diff-filter=ACM ${base} ${committed ? ["HEAD"] : []}`.text()
@@ -59,18 +60,3 @@ console.log(
   `lint:changed: ${report.diagnostics.length} problem(s) in ${dirty.size} of ${files.length} changed files since ${base.slice(0, 10)}`,
 )
 process.exit(report.diagnostics.length > 0 ? 1 : 0)
-
-async function resolveBase(explicit: string | undefined) {
-  if (explicit) return (await $`git rev-parse ${explicit}`.text()).trim()
-  const refs = ["upstream/dev", "origin/dev", "dev"]
-  const found = await Promise.all(
-    refs.map(async (ref) => (await $`git rev-parse --verify --quiet ${ref}`.nothrow().quiet()).exitCode === 0),
-  )
-  const ref = refs.find((_, index) => found[index])
-  if (!ref && committed) {
-    console.warn("lint:changed: no upstream/dev, origin/dev or dev ref found; skipping")
-    process.exit(0)
-  }
-  if (!ref) throw new Error("lint:changed: no v2 ref found; pass a base ref")
-  return (await $`git merge-base HEAD ${ref}`.text()).trim()
-}

@@ -497,7 +497,10 @@ describe("gateway API validation and persistence", () => {
       { timeout: 30_000 },
       async () => {
       const previousUmbaBin = config.umbaBin
-      config.umbaBin = "/Users/umbaconsultingengineers/UMBA-CODE-V1-working/packages/cli/dist/cli-darwin-arm64/bin/opencode"
+      // Portable fixture by default; an explicit real engine binary can be supplied
+      // for local integration runs via UMBA_TEST_UMBA_BIN. No personal paths.
+      config.umbaBin =
+        process.env.UMBA_TEST_UMBA_BIN?.trim() || join(import.meta.dir, "fixtures", "engine-stub.ts")
       const tenant = `tenant-mvp-${randomBytes(4).toString("hex")}`
       const workspaceId = `ws-mvp-${randomBytes(4).toString("hex")}`
       const sessionId = `das-mvp-${randomBytes(8).toString("hex")}`

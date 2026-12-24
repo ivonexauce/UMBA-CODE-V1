@@ -19,6 +19,7 @@ use rune::{
     Transition, Tx, canvas, el,
 };
 
+use opencode_ui::wordmark::WORDMARK_PATHS;
 use crate::palette::Pal;
 use crate::{App, Route};
 
@@ -39,20 +40,9 @@ const DRAW_STEP_INTERVAL: Duration = Duration::from_millis(16);
 const WORDMARK_VIEW_W: f32 = 234.0;
 const WORDMARK_VIEW_H: f32 = 42.0;
 
-/// Exact 8-path `234×42` OpenCode wordmark outline (`packages/app/src/new-session/wordmark.tsx:16-67`),
-/// matching `features/egg/src/view.rs::logo_at`'s integer `78×14` pitch grid vertex-for-vertex so the
-/// splash outline and New Session wordmark overlap with zero sub-pixel shift.
-const WORDMARK_PATHS: [&str; 8] = [
-    "M18 12H6V30H18V12ZM24 36H0V6H24V36Z",
-    "M36 30H48V12H36V30ZM54 36H36V42H30V6H54V36Z",
-    "M84 24H66V30H84V36H60V6H84V24ZM66 18H78V12H66V18Z",
-    "M108 12H96V36H90V6H108V12ZM114 36H108V12H114V36Z",
-    "M144 12H126V30H144V36H120V6H144V12Z",
-    "M168 12H156V30H168V12ZM174 36H150V6H174V36Z",
-    "M198 12H186V30H198V12ZM204 36H180V6H198V0H204V36Z",
-    "M216 12V18H228V12H216ZM234 24H216V30H234V36H210V6H234V24Z",
-];
-
+/// Shared 8-path `234×42` UMBA CODE wordmark outline (`opencode_ui::wordmark::WORDMARK_PATHS`),
+/// matching `features/egg/src/view.rs::logo_at` and the New Session pin board vertex-for-vertex
+/// so the splash outline and New Session wordmark overlap with zero sub-pixel shift.
 fn wordmark_paths() -> &'static [Path; 8] {
     static PARSED: OnceLock<[Path; 8]> = OnceLock::new();
     PARSED.get_or_init(|| std::array::from_fn(|i| Path::from_svg(WORDMARK_PATHS[i])))
@@ -473,6 +463,10 @@ fn wordmark_shape(color: Color, progress: f32) -> Shape {
 /// Renders the full-window first-launch splash overlay while `Hydrating`, `FinishingDraw`, or
 /// `Fading`; returns `None` once revealed so returning users incur zero layout or paint overhead.
 pub(super) fn view(s: &App, p: &Pal, cx: &Cx<App>, safe: [f32; 4], reduced_motion: bool) -> Option<El> {
+    // The first-launch welcome takes over the window immediately; no splash overlay covers it.
+    if super::welcome::should_show(s) {
+        return None;
+    }
     let slot = s.kernel.slots.try_untracked(&SPLASH)?;
     let now = Instant::now();
     let mut state = slot.state.get();

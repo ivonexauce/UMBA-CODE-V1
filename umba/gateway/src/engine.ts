@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto"
 import { chmodSync, chownSync, existsSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs"
 import { writeFile } from "node:fs/promises"
 import { createServer } from "node:net"
 import { join } from "node:path"
-import { BackaiHttpError, listModels, type BackaiModel } from "./backai"
-import { config, logError, logInfo } from "./config"
+import { BackaiHttpError, listModels, sanitizeCookie, type BackaiModel } from "./backai"
+import { config, logError, logInfo, type ExtraModel } from "./config"
 import {
   type ProjectRow,
   type WorkspaceProviderRow,
@@ -36,17 +37,58 @@ function normalizeBackai(model: BackaiModel): NormalizedModel {
   }
 }
 
-let catalogCache: { at: number; models: NormalizedModel[] } | null = null
+const CATALOG_TTL_MS = 30_000
+const CATALOG_CACHE_MAX_ENTRIES = 100
+const catalogCache = new Map<string, { at: number; models: NormalizedModel[] }>()
 
-function catalogStale(): boolean {
-  return !catalogCache || Date.now() - catalogCache.at >= 30_000
+function catalogCacheKey(auth: { cookie?: string; apiKey?: string }): string | null {
+  if (auth.apiKey) return `apiKey:${createHash("sha256").update(auth.apiKey).digest("hex")}`
+  if (auth.cookie) {
+    const cookie = sanitizeCookie(auth.cookie)
+    return `cookie:${createHash("sha256").update(cookie).digest("hex")}`
+  }
+  return null
+}
+
+/** Clear cached BackAI catalogs (tests and administrative resets). */
+export function resetBackaiModelCatalogCache(): void {
+  catalogCache.clear()
 }
 
 export async function resolveBackaiModels(auth: { cookie?: string; apiKey?: string }): Promise<NormalizedModel[]> {
-  if (catalogStale()) {
-    catalogCache = { at: Date.now(), models: (await listModels(auth)).map(normalizeBackai) }
+  const cacheKey = catalogCacheKey(auth)
+  if (!cacheKey) throw new Error("listModels requires a credential")
+  const cached = catalogCache.get(cacheKey)
+  if (cached && Date.now() - cached.at < CATALOG_TTL_MS) return cached.models
+  const models = (await listModels(auth)).map(normalizeBackai)
+  catalogCache.set(cacheKey, { at: Date.now(), models })
+  if (catalogCache.size > CATALOG_CACHE_MAX_ENTRIES) {
+    const oldest = catalogCache.keys().next()
+    if (!oldest.done) catalogCache.delete(oldest.value)
   }
-  return catalogCache!.models
+  return models
+}
+
+function normalizeExtra(model: ExtraModel): NormalizedModel {
+  return {
+    id: model.id,
+    display_name: model.display_name ?? model.id,
+    provider: model.provider ?? "Custom",
+    providerID: model.provider ?? "custom",
+    supports_tools: model.supports_tools !== false,
+    supports_streaming: model.supports_streaming !== false,
+    prompt_usd_per_1m: model.prompt_usd_per_1m ?? 0,
+    completion_usd_per_1m: model.completion_usd_per_1m ?? 0,
+  }
+}
+
+/** Merge catalogs in precedence order; later entries replace earlier entries with the same model ID. */
+export function mergeModelCatalog(...groups: NormalizedModel[][]): NormalizedModel[] {
+  const byId = new Map<string, NormalizedModel>()
+  for (const group of groups) {
+    for (const model of group) byId.set(model.id, model)
+  }
+  return [...byId.values()]
 }
 
 export async function resolveModels(
@@ -54,34 +96,17 @@ export async function resolveModels(
   tenantId?: string,
   workspaceId?: string,
 ): Promise<NormalizedModel[]> {
-  const byId = new Map<string, NormalizedModel>()
-  const add = (model: NormalizedModel) => byId.set(model.id, model)
-  for (const model of await resolveBackaiModels(auth)) add(model)
-  for (const model of config.extraModels) {
-    add({
-      id: model.id,
-      display_name: model.display_name ?? model.id,
-      provider: model.provider ?? "Custom",
-      providerID: model.provider ?? "custom",
-      supports_tools: model.supports_tools !== false,
-      supports_streaming: model.supports_streaming !== false,
-      prompt_usd_per_1m: model.prompt_usd_per_1m ?? 0,
-      completion_usd_per_1m: model.completion_usd_per_1m ?? 0,
-    })
-  }
+  const groups: NormalizedModel[][] = [
+    await resolveBackaiModels(auth),
+    config.extraModels.map(normalizeExtra),
+  ]
   if (tenantId && workspaceId) {
-    for (const model of await resolveWorkspaceProviderModels(tenantId, workspaceId).catch(() => [])) {
-      add(model)
-    }
+    groups.push(await resolveWorkspaceProviderModels(tenantId, workspaceId).catch(() => []))
   }
-  return [...byId.values()]
+  return mergeModelCatalog(...groups)
 }
 
-export async function resolveWorkspaceProviderModels(
-  tenantId: string,
-  workspaceId: string,
-): Promise<NormalizedModel[]> {
-  const providers = await listWorkspaceProviders(tenantId, workspaceId)
+function workspaceModelsFromProviders(providers: WorkspaceProviderRow[]): NormalizedModel[] {
   const models: NormalizedModel[] = []
   for (const provider of providers) {
     if (!provider.is_active) continue
@@ -99,6 +124,13 @@ export async function resolveWorkspaceProviderModels(
     }
   }
   return models
+}
+
+export async function resolveWorkspaceProviderModels(
+  tenantId: string,
+  workspaceId: string,
+): Promise<NormalizedModel[]> {
+  return workspaceModelsFromProviders(await listWorkspaceProviders(tenantId, workspaceId))
 }
 
 export function pickDefaultModel(models: NormalizedModel[]): string {
@@ -122,8 +154,12 @@ export function resolveModelRef(
   if (!model) return null
   if (model.providerID === "backai") return { providerID: "backai", id: modelId }
   const provider = workspaceProviders.find((p) => p.provider_id === model.providerID && p.is_active)
-  if (provider && modelId in provider.models) return { providerID: model.providerID, id: modelId }
-  return null
+  if (!provider) return null
+  if (modelId in provider.models) return { providerID: model.providerID, id: modelId }
+  const isExtra = config.extraModels.some(
+    (extra) => extra.id === modelId && (extra.provider ?? "custom") === model.providerID,
+  )
+  return isExtra ? { providerID: model.providerID, id: modelId } : null
 }
 
 export function workspaceDir(workspaceId: string): string {
@@ -233,15 +269,20 @@ function engineCapabilities(supportsTools: boolean): Record<string, unknown> {
   }
 }
 
-function engineConfigContent(
+export function engineConfigContent(
   ws: WorkspaceRow,
   models: NormalizedModel[],
   workspaceProviders: WorkspaceProviderRow[],
 ): Record<string, unknown> {
-  const defaultModel = pickDefaultModel(models)
+  const activeProviderIds = new Set(
+    workspaceProviders.filter((provider) => provider.is_active).map((provider) => provider.provider_id),
+  )
+  const routableModels = mergeModelCatalog(models).filter(
+    (model) => model.providerID === "backai" || activeProviderIds.has(model.providerID),
+  )
   const backaiModels: Record<string, unknown> = {}
   const providerModelsByProvider: Record<string, Record<string, unknown>> = {}
-  for (const model of models) {
+  for (const model of routableModels) {
     const entry = {
       name: model.display_name,
       capabilities: engineCapabilities(model.supports_tools),
@@ -255,11 +296,18 @@ function engineConfigContent(
       providerModelsByProvider[model.providerID][model.id] = entry
     }
   }
-  if (Object.keys(backaiModels).length === 0) {
-    backaiModels[defaultModel] = {
-      name: defaultModel,
+  let selectedModel: string
+  if (routableModels.length === 0) {
+    // Keep the engine startable with no catalog at all; the provider entry is an explicit placeholder.
+    backaiModels.default = {
+      name: "default",
       capabilities: engineCapabilities(true),
     }
+    selectedModel = "backai/default"
+  } else {
+    const defaultId = pickDefaultModel(routableModels)
+    const defaultEntry = routableModels.find((model) => model.id === defaultId) ?? routableModels[0]!
+    selectedModel = `${defaultEntry.providerID}/${defaultEntry.id}`
   }
   const providers: Record<string, unknown> = {
     backai: {
@@ -274,17 +322,16 @@ function engineConfigContent(
   }
   for (const provider of workspaceProviders) {
     if (!provider.is_active) continue
-    const modelsMap: Record<string, unknown> = providerModelsByProvider[provider.provider_id] ?? {}
     providers[provider.provider_id] = {
       name: provider.name,
       package: provider.package,
       settings: provider.settings,
-      models: Object.keys(modelsMap).length > 0 ? modelsMap : { [defaultModel]: { name: defaultModel } },
+      models: providerModelsByProvider[provider.provider_id] ?? {},
     }
   }
   return {
     providers,
-    model: `backai/${defaultModel}`,
+    model: selectedModel,
     update: "disable",
     share: "disabled",
   }
@@ -312,15 +359,13 @@ export async function ensureEngine(ws: WorkspaceRow, tenantId: string): Promise<
 async function startEngine(ws: WorkspaceRow, tenantId: string): Promise<Engine> {
   createWorkspaceDirs(ws)
   const workspaceProviders = await listWorkspaceProviders(tenantId, ws.id)
-  const models = await resolveWorkspaceProviderModels(tenantId, ws.id)
-    .then((providerModels) => {
-      const byId = new Map<string, NormalizedModel>()
-      for (const m of providerModels) byId.set(m.id, m)
-      return [...byId.values()]
-    })
-    .catch(() => [] as NormalizedModel[])
+  const workspaceModels = workspaceModelsFromProviders(workspaceProviders)
   const backaiModels = await resolveBackaiModels({ apiKey: ws.engine_key }).catch(() => [] as NormalizedModel[])
-  const allModels = [...backaiModels, ...models]
+  const allModels = mergeModelCatalog(
+    backaiModels,
+    config.extraModels.map(normalizeExtra),
+    workspaceModels,
+  )
   const port = await freePort()
   const logPath = join(engineLogDir(), `engine-${ws.id}.log`)
   const logFd = openSync(logPath, "a")

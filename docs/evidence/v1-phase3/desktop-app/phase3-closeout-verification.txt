@@ -1,0 +1,62 @@
+# Phase 3 fresh closeout verification — 2026-12-20T11:18:40Z
+
+## Build log
+warning: `opencode-desktop` (bin "opencode-desktop") generated 2 warnings
+    Finished `release-thin` profile [optimized] target(s) in 9m 58s
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt: replacing existing signature
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/Frameworks/Squirrel.framework: replacing existing signature
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/MacOS/opencode-desktop: replacing existing signature
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/Resources/opencode-cli: replacing existing signature
+fetch-cli: staged /private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/Resources/opencode-cli (0.0.0-dev-1502, 259403680 bytes)
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app: replacing existing signature
+
+## App bundle metadata
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app
+UMBA CODE
+UMBA CODE
+ai.opencode.desktop.dev
+OpenCode Dev
+0.0.0-phase3
+
+## Executable architecture
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/MacOS/OpenCode Dev:     Mach-O 64-bit executable arm64
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/MacOS/opencode-desktop: Mach-O 64-bit executable arm64
+
+## Code signature verification
+--validated:/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app/Contents/Frameworks/Squirrel.framework/Versions/Current/.
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app: valid on disk
+/private/var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/umba-macos-build/UMBA CODE.app: satisfies its Designated Requirement
+Identifier=ai.opencode.desktop.dev
+Format=app bundle with Mach-O thin (arm64)
+Signature=adhoc
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=188
+
+## Runtime launch log
+2026-12-20 16:43:28.618 OpenCode Dev[58144:901059] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/ai.opencode.desktop.dev.savedState
+updater: off (no signed UMBA update feed configured (debug builds may set OPENCODE_RUNE_UPDATE_FEED))
+plugins: sidecar GUI plugin sync failed: GET /api/plugin?location%5Bdirectory%5D=%2FUsers%2Fumbaconsultingengineers: connection failed: Connection refused (os error 61)
+plugins: sidecar GUI plugin sync failed: GET /api/plugin?location%5Bdirectory%5D=%2FUsers%2Fumbaconsultingengineers: connection failed: Connection refused (os error 61)
+opencode-rune: replacing background service (pid 87774, version Some("2.6.3") -> Some("0.0.0-dev-1502"), attempt #1)
+plugins: sidecar GUI plugin sync failed: GET /api/plugin?location%5Bdirectory%5D=%2FUsers%2Fumbaconsultingengineers: connection failed: Connection refused (os error 61)
+opencode-rune: starting local OpenCode background service (pid 58209)
+
+## Fresh screenshots and element trees (captured 2026-12-20)
+settings-about (settled at 3s for wordmark scramble animation): 256102 bytes PNG, 505609 bytes tree
+  wordmark letter groups: l0..l7 (8 groups, 16 rects each = 128 rects) = target spelling UMBA CODE
+  preserved upstream/legal text: WRITERS, ILLUSTRATORS, github.com/anomalyco/opencode, trademark notice
+  BackAI occurrences: 0
+settings-umba-account: 233545 bytes PNG, 359006 bytes tree; BackAI=0 Anomaly=0 OpenCode=0
+connect-welcome: 109117 bytes PNG, 260101 bytes tree; BackAI=0 Anomaly=0 OpenCode=0 UMBA CODE=4
+
+## Gateway authorize page render (from source on 127.0.0.1:8899)
+Request: GET /desktop-auth/authorize (valid client_id/redirect_uri/PKCE S256 challenge/state)
+HTTP/1.1 200 OK
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+Rendered copy: Sign in to UMBA CODE; UMBA Account; Secured by UMBA Account; BackAI occurrences: 0
+Screenshot: gateway-authorize-umba-account.png 180361 bytes
+BackAI endpoints: unreachable dummy 127.0.0.1:9 (no credentials used).
+
+## Fresh test execution
+cd umba && bun test -> 143 pass, 0 fail, 1839 expect() calls, 12 files
+bash packages/desktop/scripts/guardrails.sh -> guardrails: ok (14/14 passed)

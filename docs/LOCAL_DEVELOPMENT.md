@@ -9,6 +9,8 @@ This guide covers developing UMBA CODE from source: running the rebranded engine
 - Docker (Docker Desktop or compatible engine) for the BackAI services
 - `curl`, `python3`, `openssl` for the helper and end-to-end scripts
 - A Linux engine binary when running the gateway inside Docker; a native binary for running the gateway from source on your workstation
+- Optional: `helm` and `kubectl` only for validating/using the advanced Kubernetes/Helm artifacts
+- Native desktop (Rune) work additionally requires Cargo/Rust and PowerShell (`pwsh`) on Windows; see `packages/desktop/AGENTS.md` and `CONTRIBUTING.md` (not available in every development host; see `KNOWN_LIMITATIONS.md`)
 
 ## Install dependencies
 
@@ -23,6 +25,8 @@ bun run dev
 ```
 
 This starts the TUI directly from `packages/cli/src/index.ts` with the UMBA CODE theme (`umba`), splash, and strings. Engine behavior is upstream OpenCode. Without a configured provider it uses the local engine defaults; point it at BackAI by configuring an OpenAI-compatible provider (see `docs/SAAS_INTEGRATION.md`).
+
+See `docs/V1_DESKTOP_UI_REPORT.md` and `docs/V1_PRODUCT_ARCHITECTURE_AUDIT.md` for how the desktop-first desktop product (Rune) and its `umba-account` / `umba-lifecycle` plugins fit alongside the engine and gateway.
 
 ## Build standalone engine binaries
 
@@ -81,7 +85,11 @@ Validate the merged compose configuration at any time (does not start containers
 umba/scripts/deploy.sh config
 ```
 
-`umba/scripts/deploy.sh` wraps `docker compose -p umba --env-file deploy/.env --env-file .umba/backai/.env -f .umba/backai/docker-compose.yml -f deploy/compose.yaml`, exporting `UMBA_REPO_ROOT` as the absolute repo path. Only `postgres`, `runtime`, `customer-app`, and `gateway` are started; BackAI's dashboard, AgentField, LiteLLM, MinIO, and sidecars are not part of the minimal profile. See `DEPLOYMENT.md` for build/start steps and `KNOWN_LIMITATIONS.md` for what has and has not been executed on this development machine.
+`umba/scripts/deploy.sh` wraps `docker compose -p ${UMBA_COMPOSE_PROJECT:-umba} --env-file deploy/.env --env-file .umba/backai/.env -f .umba/backai/docker-compose.yml -f deploy/compose.yaml [overlay]`, exporting `UMBA_REPO_ROOT` as the absolute repo path and selecting an optional overlay from `UMBA_DEPLOY_PROFILE`:
+
+- `base` (or unset): minimal profile — only `postgres`, `runtime`, `customer-app`, and `gateway`; BackAI's dashboard, AgentField, LiteLLM, MinIO, SupportDesk agent and sidecars are moved to the explicit `umba-excluded` profile. Internal BackAI ports and runtime volumes (including the Docker socket) are reset; the gateway binds `127.0.0.1:${UMBA_PORT:-8088}`.
+- `dev`: adds read-only gateway source watch mounts, loopback BackAI ports (`UMBA_DEV_RUNTIME_PORT` 18080, `UMBA_DEV_CUSTOMER_APP_PORT` 13400, `UMBA_DEV_POSTGRES_PORT` 15433), and a hardened `mock-llm` service for local model responses. Never use for shared/production deployments.
+- `prod`: requires `UMBA_PUBLIC_URL` as an `https://` origin; adds gateway read-only root filesystem, tmpfs `/tmp`, `no-new-privileges`, capability drop `ALL` plus the minimal six capabilities needed for workspace ownership/`setpriv` UID switching, and JSON log rotation. See `DEPLOYMENT.md` and `V1_DOCKER_LIFECYCLE.md` for build/start steps and `KNOWN_LIMITATIONS.md` for what has and has not been executed on the development machine.
 
 ## Run the gateway from source (local E2E workflow used in V1)
 
@@ -107,12 +115,10 @@ The V1 integration tests ran the gateway directly with Bun against a local BackA
    bun run src/server.ts
    ```
 
-   `UMBA_PROVIDER_ENCRYPTION_KEY` encrypts provider API keys at rest in SQLite. Without it, keys are derived per random salt (functional but weaker; set it for production).
+   `UMBA_PROVIDER_ENCRYPTION_KEY` encrypts provider API keys at rest in SQLite (and stored BackAI session cookies/code copies used by desktop-auth). Without it, keys are derived per random salt (functional but weaker; set it for production). `UMBA_PUBLIC_URL` (default `http://localhost:8088`) is used for desktop-auth callback URLs and same-origin checks; `UMBA_DESKTOP_*` lifetime variables have defaults documented in `DEPLOYMENT.md`.
+4. Open `http://localhost:8088` (use `localhost`, not `127.0.0.1`, so the local BackAI Better Auth trusted origins and cookies match). The gateway serves the retained console at `/`, the branded desktop-account handoff at `/desktop-auth/authorize?...`, `/desktop-auth/callback`, and the desktop-auth API under `/api/desktop-auth/*`. Health is `GET /api/umba/health`.
 
-
-4. Open `http://localhost:8088` (use `localhost`, not `127.0.0.1`, so the local BackAI Better Auth trusted origins and cookies match).
-
-The gateway stores its SQLite registry and workspace files under `UMBA_DATA_DIR`; engine logs are written to `$UMBA_DATA_DIR/logs/engine-<workspaceId>.log`. Data created in `/tmp/umba-test-data` is disposable test data, not part of the repository.
+The gateway stores its SQLite registry, desktop-auth tables and workspace files under `UMBA_DATA_DIR`; engine logs are written to `$UMBA_DATA_DIR/logs/engine-<workspaceId>.log`. Data created in `/tmp/umba-test-data` is disposable test data, not part of the repository. Local runtime directories such as `umba/data/` and `umba/gateway/data/` are untracked/test data and must not be committed.
 
 ## Mock LLM (development only)
 
@@ -126,16 +132,33 @@ It is not a real model and is not part of the production deployment.
 
 ## Unit tests
 
+Run all UMBA + gateway Bun tests from the `umba` directory:
+
 ```bash
-cd umba/gateway
-bun test
+cd umba
+bun test            # 131 tests across 10 files (2026-12-18)
+bun test tests      # desktop plugins, branding, deploy/K8s/Helm: 73 tests, 4 files
+cd gateway && bun test   # gateway: 58 tests, 6 files
 ```
 
-Covers request validation helpers (`safeRelativePath`, `requireString`, `optionalString`, `readJson`, `slugify`, UUID/session ID checks, path/query encoding), BackAI cookie sanitization and model selection, console static-asset security invariants (no `innerHTML`/inline handlers, CSP-compatible self-hosted assets, manifest/logo presence), and provider management (`validateProviderId`, `validateProviderPackage`, `validateProviderSettings`, `validateProviderModels`, `resolveModelRef`).
+- `umba/gateway/test`: request validation helpers (`safeRelativePath`, `requireString`, `optionalString`, `readJson`, `slugify`, UUID/session ID checks, path/query encoding), BackAI cookie sanitization and model selection, console static-asset security invariants (no `innerHTML`/inline handlers, CSP-compatible self-hosted assets, manifest/logo presence), provider management (`validateProviderId`, `validateProviderPackage`, `validateProviderSettings`, `validateProviderModels`, `resolveModelRef`), and the desktop-auth broker (`desktop-auth.test.ts`: PKCE/state/PKCE-vector, one-time code/token hashing/encryption, refresh rotation/reuse revocation, logout/revoke, branded escaped pages, cross-origin rejection, input validation, invalid-bearer no cookie fallback).
+- `umba/tests` (desktop plugin/branding/deploy tests live here because `packages/desktop/AGENTS.md` prohibits automated Rust tests in `packages/desktop`):
+  - `desktop-account-plugin.test.ts` — account plugin PKCE/flow secrets, gateway URL rules, authorize URL, token response validation, OS secure-store fail-closed behavior and remote revoke, refresh/restore/network failure, polling states/denial/expiry/consumed, dispose, snapshots never contain token material.
+  - `desktop-lifecycle-plugin.test.ts` — Docker/Compose and Kubernetes/Helm allow-listed argv plans, rejection of unknown actions/unsafe names/credential-shaped inputs, read-only vs confirm vs typed `production` confirmation, `authorizePlan` gating, result success criteria (`ok === true`, exit 0, no timeout), output truncation, preview/explain command display, controller flows, credential-free manifest/Helm values generation, i18n completeness.
+  - `desktop-branding.test.ts` — navy/cream/gold SVG marks and favicon palette, PNG/ICO/ICNS dimensions/readability, README banners, theme `oc-2` UMBA CODE tokens, locale `UMBA CODE` reference counts (`rune/en.json` 50, `official/en.json` 83), PWA/web manifests, build/package/installer metadata with preserved upstream identifiers, Rust user-visible strings/links, updater feed risk documentation.
+  - `desktop-deploy.test.ts` — Compose base/dev/prod invariants (excluded services, reset ports/runtime volumes/no Docker socket, loopback gateway bind, prod read-only rootfs/cap drop/no-new-privileges/https `UMBA_PUBLIC_URL` requirement/error, log rotation), `.env.example` keys, `deploy.sh` profile selection and missing-BackAI errors with fake `docker`/stubs, `bash -n` syntax, Kubernetes manifest and Helm chart defaults/template invariants, lifecycle plugin default deploy paths.
+
+Desktop workspace guardrails (required for `packages/desktop` changes; no automated Rust tests exist there by policy):
+
+```bash
+cd packages/desktop && bash scripts/guardrails.sh   # -> guardrails: ok (14/14 passed)
+```
+
+See `packages/desktop/AGENTS.md` and `packages/desktop/crates/opencode-plugin-spec/docs/api.md` for plugin contract `1.21` and manifests (`plugin.toml`). Native Rune desktop builds require the additional environment noted in `CONTRIBUTING.md` / `KNOWN_LIMITATIONS.md`.
 
 ## End-to-end gateway test
 
-With the gateway and BackAI running (locally or via Docker):
+With the gateway and BackAI running (locally or via Docker; verified runs previously used gateway from source against local BackAI and mock LLM):
 
 ```bash
 ./umba/scripts/e2e-gateway.sh                 # provider + isolation API checks
@@ -170,9 +193,25 @@ Environment: `UMBA_BASE_URL` (default `http://localhost:8088`). The script creat
 24. (prompt mode) agent prompt streams a tool-using assistant response;
 25. (prompt mode) the deterministic mock tool call created `hello.txt`.
 
-## Browser smoke test
+## Browser smoke test and V1 UI audit
 
 The console was exercised in a real browser (in-app browser against `http://localhost:8088`): sign-up → auto workspace/project creation → session prompt → tool call file creation → Files preview → Git status/diff → API keys modal (create/list) → Account modal (tenant/entitlements/models) → sign out → sign in again with workspace restored. No console errors were observed. This was a manual verification, not an automated browser test suite.
+
+The desktop-first iteration also captured four 1600×1200 viewport screenshots of the gateway-served browser surfaces (`/`, `/desktop-auth/authorize` sign-in and create-account tabs, `/desktop-auth/callback` verified) and exercised a live sign-up → callback → PKCE exchange → refresh rotation/reuse → logout flow via the desktop-auth API; see `docs/evidence/v1-ui-audit/README.md`. The real macOS arm64 Rune binary was built and rendered offscreen fixture scenes under `docs/evidence/v1-phase2/native-desktop/` (window title and UMBA Account/settings entries confirmed via live element tree); interactive native clicks, OS keychain dialogs, installers, and updater UI were not exercised. |
+
+## Deployment artifact validation
+
+```bash
+UMBA_DEPLOY_PROFILE=base umba/scripts/deploy.sh config --quiet
+UMBA_DEPLOY_PROFILE=dev umba/scripts/deploy.sh config --quiet
+UMBA_DEPLOY_PROFILE=prod UMBA_PUBLIC_URL=https://code.example.com umba/scripts/deploy.sh config --quiet
+
+helm lint deploy/charts/umba-code
+helm template umba-code deploy/charts/umba-code >/dev/null
+kubectl apply --dry-run=client --validate=false -f deploy/k8s/umba-code.yaml   # dry-run validates the manifest; a live kind deployment was also verified (1/1 rollout, health 200, strict 401, read-only rootfs, six caps, NoNewPrivs 1; cleaned up) — see docs/evidence/v1-phase2/kubernetes/
+```
+
+These require Docker Compose (for the first three) and optionally Helm/kubectl for the advanced Kubernetes/Helm artifacts. No live Kubernetes deployment is part of the local workflow unless you explicitly apply/build an image yourself.
 
 ## Checks
 
@@ -182,4 +221,4 @@ From the repository root:
 bun run check
 ```
 
-Runs lint (`oxlint`, ast-grep rules, theme checks) and package typechecks. For focused gateway work, run `bun test` in `umba/gateway`. The gateway is a standalone Bun package (not part of the root workspace); its source is type-strict TypeScript with `noEmit`.
+Runs lint (`oxlint`, ast-grep rules, theme checks) and package typechecks. For focused gateway work, run `cd umba && bun test` or `cd umba/gateway && bun test`. The gateway is a standalone Bun package (not part of the root workspace); its source is type-strict TypeScript with `noEmit`.

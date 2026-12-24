@@ -62,7 +62,7 @@ pub trait AgentRowsHost: opencode_kernel::AppEnv {
 
 /// How a live-observed subagent execution ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum RunOutcome {
+pub(super) enum RunOutcome {
     Succeeded,
     Interrupted,
     Failed { error: Option<String> },

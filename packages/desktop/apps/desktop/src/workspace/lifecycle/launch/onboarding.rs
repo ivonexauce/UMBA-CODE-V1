@@ -283,6 +283,12 @@ pub(crate) fn first_launch(s: &mut App, tx: &mut Tx) {
         }
     }
     let should_trigger = on_empty_home && only_sidecar;
+    // A fresh local profile starts at the welcome screen so local/guest mode is the explicit
+    // primary path and an UMBA Account stays optional; choosing a path resumes here.
+    if should_trigger && !crate::headless() && !crate::view::welcome::completed() {
+        crate::view::welcome::show(s, tx);
+        return;
+    }
     let directory = if should_trigger {
         let Some(dir) = documents_dir().map(|d| d.join(opencode_i18n::t!("desktop.onboarding.defaultProject"))) else {
             crate::view::splash::reveal_now(s, tx);

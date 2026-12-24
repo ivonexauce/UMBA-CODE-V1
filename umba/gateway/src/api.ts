@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto"
 import { rmSync } from "node:fs"
-import { entitlements, meKeys, type Identity } from "./backai"
+import { billingMeters, entitlements, meKeys, type Identity } from "./backai"
 import { config, logError, logInfo } from "./config"
 import {
+  deleteProject,
   deleteWorkspaceProvider,
   deleteWorkspaceRow,
   getProject,
@@ -16,11 +17,13 @@ import {
   listWorkspaceProviders,
   nextWorkspaceSlot,
   projectSlugExists,
+  recordUsageEvent,
   type ProjectRow,
   type ProviderModel,
   type WorkspaceProviderRow,
   type WorkspaceRow,
   updateWorkspaceProvider,
+  usageSummary,
   validateProviderId,
   validateProviderModels,
   validateProviderPackage,
@@ -87,8 +90,13 @@ function matchRoute(method: string, rest: string[]): { handler: RouteHandler; pa
     let matched = true
     for (let i = 0; i < rest.length; i++) {
       const segment = candidate.segments[i]!
-      if (segment.startsWith(":")) params[segment.slice(1)] = decodeURIComponent(rest[i]!)
-      else if (segment !== rest[i]) {
+      if (segment.startsWith(":")) {
+        try {
+          params[segment.slice(1)] = decodeURIComponent(rest[i]!)
+        } catch {
+          throw new HttpError(400, "VALIDATION_FAILED", "Invalid URL encoding")
+        }
+      } else if (segment !== rest[i]) {
         matched = false
         break
       }
@@ -236,6 +244,51 @@ route("GET", "models", async ({ cookie }) => {
   return jsonResponse({ models, default: pickDefaultModel(models) })
 })
 
+// ─── usage accounting ────────────────────────────────────────────────────────
+
+route("GET", "usage", async ({ identity, cookie, url }) => {
+  const rawDays = Number(url.searchParams.get("days") ?? "30")
+  const days = Number.isFinite(rawDays) ? Math.min(Math.max(Math.trunc(rawDays), 1), 365) : 30
+  const since = Date.now() - days * 86_400_000
+  const gateway = usageSummary(identity.tenantId, since)
+  let billing: Record<string, unknown>
+  try {
+    const result = await billingMeters(cookie, identity.tenantId)
+    if (result.status === 200 && typeof result.body === "object" && result.body !== null) {
+      const body = result.body as { meters?: unknown; total_cost_usd?: unknown }
+      billing = {
+        available: true,
+        bucket: "month",
+        meters: Array.isArray(body.meters) ? body.meters : [],
+        totalCostUsd: typeof body.total_cost_usd === "number" ? body.total_cost_usd : 0,
+      }
+    } else if (result.status === 503 || result.status === 404 || result.status === 400) {
+      billing = {
+        available: false,
+        reason: "Billing or usage meters are not configured on the BackAI runtime",
+        upstreamStatus: result.status,
+      }
+    } else {
+      billing = {
+        available: false,
+        reason: "BackAI rejected the usage meter lookup",
+        upstreamStatus: result.status,
+      }
+    }
+  } catch {
+    billing = { available: false, reason: "The BackAI runtime is unavailable" }
+  }
+  return jsonResponse({
+    tenantId: identity.tenantId,
+    periodDays: days,
+    from: new Date(since).toISOString(),
+    // Gateway-observed request/prompt activity is separate from provider
+    // token/cost meters owned by BackAI billing.
+    gateway: { usage: gateway },
+    billing,
+  })
+})
+
 // ─── API keys (BackAI-owned) ─────────────────────────────────────────────────
 
 route("GET", "keys", async ({ cookie }) => {
@@ -296,7 +349,12 @@ route("POST", "workspaces/:ws/projects", async ({ req, identity, params }) => {
   try {
     await createProjectDir(workspace, project)
   } catch (error) {
-    rmSync(projectDir(workspace.id, project), { recursive: true, force: true })
+    deleteProject(workspace.id, project.id)
+    try {
+      rmSync(projectDir(workspace.id, project), { recursive: true, force: true })
+    } catch {
+      // Preserve the original directory-creation failure after removing the database row.
+    }
     throw error
   }
   logInfo("project created", { workspaceId: workspace.id, projectId: project.id, tenantId: identity.tenantId })
@@ -424,6 +482,9 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions", async ({ req, ident
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   })
+  if (response.ok) {
+    recordUsageEvent({ tenantId: identity.tenantId, workspaceId: workspace.id, kind: "sessions_created", quantity: 1 })
+  }
   return relayJson(response)
 })
 
@@ -497,6 +558,15 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/prompt", async (
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   })
+  if (response.ok) {
+    recordUsageEvent({ tenantId: identity.tenantId, workspaceId: workspace.id, kind: "prompts", quantity: 1 })
+    recordUsageEvent({
+      tenantId: identity.tenantId,
+      workspaceId: workspace.id,
+      kind: "prompt_chars",
+      quantity: text.length,
+    })
+  }
   return relayJson(response)
 })
 
@@ -586,17 +656,102 @@ route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/diff", async ({ i
 
 // ─── provider management (workspace-scoped) ──────────────────────────────────
 
-function maskSettings(settings: Record<string, unknown>): Record<string, unknown> {
-  const masked: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(settings)) {
-    const lower = key.toLowerCase()
-    if (lower.includes("key") || lower.includes("secret") || lower.includes("token") || lower.includes("password")) {
-      masked[key] = typeof value === "string" && value.length > 0 ? `***${value.slice(-4)}` : ""
-    } else {
-      masked[key] = value
+const secretSettingTokens = new Set([
+  "key",
+  "keys",
+  "secret",
+  "secrets",
+  "token",
+  "tokens",
+  "password",
+  "passwords",
+  "passwd",
+  "passphrase",
+  "authorization",
+  "credential",
+  "credentials",
+  "cookie",
+  "cookies",
+  "auth",
+  "signature",
+  "private",
+  "cert",
+  "certificate",
+  "bearer",
+])
+
+export function isSecretSettingKey(key: string): boolean {
+  const tokens = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+  if (tokens.some((token) => secretSettingTokens.has(token))) return true
+  const compact = tokens.join("")
+  return ["apikey", "secretkey", "accesstoken", "refreshtoken", "idtoken", "authtoken", "password", "passphrase", "authorization", "credential", "cookie"].some(
+    (token) => compact.includes(token),
+  )
+}
+
+export function maskSecretValue(value: string): string {
+  if (value.length === 0) return ""
+  if (value.length <= 8) return "***"
+  return `***${value.slice(-4)}`
+}
+
+function maskSettingValue(value: unknown, secretContext = false): unknown {
+  if (typeof value === "string") return secretContext ? maskSecretValue(value) : value
+  if (Array.isArray(value)) return value.map((item) => maskSettingValue(item, secretContext))
+  if (typeof value === "object" && value !== null) {
+    const masked: Record<string, unknown> = {}
+    for (const [key, child] of Object.entries(value)) {
+      masked[key] = maskSettingValue(child, secretContext || isSecretSettingKey(key))
     }
+    return masked
   }
-  return masked
+  return secretContext ? "" : value
+}
+
+export function maskSettings(settings: Record<string, unknown>): Record<string, unknown> {
+  return maskSettingValue(settings) as Record<string, unknown>
+}
+
+function preserveSettingValue(incoming: unknown, existing: unknown, secretContext = false): unknown {
+  if (typeof incoming === "string") {
+    if (
+      secretContext &&
+      typeof existing === "string" &&
+      incoming.startsWith("***") &&
+      maskSecretValue(existing) === incoming
+    ) {
+      return existing
+    }
+    return incoming
+  }
+  if (Array.isArray(incoming)) {
+    const existingArray = Array.isArray(existing) ? existing : []
+    return incoming.map((item, index) => preserveSettingValue(item, existingArray[index], secretContext))
+  }
+  if (typeof incoming === "object" && incoming !== null) {
+    const existingObject =
+      typeof existing === "object" && existing !== null && !Array.isArray(existing)
+        ? (existing as Record<string, unknown>)
+        : {}
+    const merged: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(incoming)) {
+      merged[key] = preserveSettingValue(value, existingObject[key], secretContext || isSecretSettingKey(key))
+    }
+    return merged
+  }
+  return incoming
+}
+
+/** Keep the stored secret when the client echoes back the masked placeholder. */
+export function preserveMaskedSecrets(
+  incoming: Record<string, unknown>,
+  existing: Record<string, unknown>,
+): Record<string, unknown> {
+  return preserveSettingValue(incoming, existing) as Record<string, unknown>
 }
 
 function publicProvider(provider: WorkspaceProviderRow) {
@@ -673,7 +828,9 @@ route("PATCH", "workspaces/:ws/providers/:providerId", async ({ req, identity, p
     if (typeof body.settings !== "object" || body.settings === null || Array.isArray(body.settings)) {
       throw new HttpError(400, "VALIDATION_FAILED", "settings must be an object")
     }
-    patch.settings = validateProviderSettings(body.settings as Record<string, unknown>)
+    patch.settings = validateProviderSettings(
+      preserveMaskedSecrets(body.settings as Record<string, unknown>, existing.settings),
+    )
   }
   if (body.models !== undefined) patch.models = validateProviderModels(body.models)
   if (body.is_active !== undefined) {
@@ -780,6 +937,7 @@ route("POST", "workspaces/:ws/projects/:projectId/files/write", async ({ req, id
   const rawPath = url.searchParams.get("path") ?? ""
   const relative = safeRelativePath(rawPath)
   if (relative === null) throw new HttpError(400, "VALIDATION_FAILED", "Invalid file path")
+  if (!relative) throw new HttpError(400, "VALIDATION_FAILED", "path is required")
   const engine = await ensureEngine(workspace, identity.tenantId)
   const body = await req.arrayBuffer()
   return relayJson(
@@ -812,13 +970,22 @@ export async function handleUmbaApi(
   url: URL,
   identity: Identity,
   cookie: string,
+  auth: "bearer" | "cookie",
 ): Promise<Response> {
-  const rest = url.pathname.split("/").filter(Boolean).slice(2)
-  const match = matchRoute(req.method, rest)
-  if (!match) {
-    return errorResponse(404, "NOT_FOUND", "Unknown UMBA API endpoint")
+  // Cookie-authenticated mutations need an explicit same-origin header; bearer clients are not
+  // ambient browser credentials and are not subject to CSRF.
+  if (auth === "cookie" && req.method !== "GET" && req.method !== "HEAD") {
+    const origin = req.headers.get("origin")
+    if (origin !== config.publicUrl) {
+      return errorResponse(403, "ORIGIN_NOT_ALLOWED", "Request origin is not allowed")
+    }
   }
+  const rest = url.pathname.split("/").filter(Boolean).slice(2)
   try {
+    const match = matchRoute(req.method, rest)
+    if (!match) {
+      return errorResponse(404, "NOT_FOUND", "Unknown UMBA API endpoint")
+    }
     return await match.handler({ req, url, identity, cookie, params: match.params })
   } catch (error) {
     if (error instanceof HttpError) return errorResponse(error.status, error.code, error.message)

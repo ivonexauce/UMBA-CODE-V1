@@ -41,3 +41,8 @@ legal-drafts-private/
 
 # UMBA CODE local deployment state
 .umba/
+umba/data/
+umba/gateway/data/
+
+# Private updater signing material must never be committed
+docs/evidence/v1-phase3/updater-signing/umba-update-ed25519-private.*

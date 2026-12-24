@@ -27,7 +27,7 @@ named_enum! {
         System => "system", "theme.scheme.system",
         Light => "light", "theme.scheme.light",
         Dark => "dark", "theme.scheme.dark",
-    } default_str System
+    } default_str Dark
 }
 
 impl Scheme {

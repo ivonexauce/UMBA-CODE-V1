@@ -81,7 +81,7 @@ pub(super) fn about_other_contributors(s: &App) -> u32 {
             rune::task::spawn("about-contributors", move || {
                 let agent = net_trust::build_agent(net_trust::agent_config().build());
                 let link = agent
-                    .get("https://api.github.com/repos/anomalyco/opencode/contributors?anon=1&per_page=1")
+                    .get("https://api.github.com/repos/ivonexauce/UMBA-CODE-V1/contributors?anon=1&per_page=1")
                     .header("Accept", "application/vnd.github+json")
                     .header("X-GitHub-Api-Version", "2022-11-28")
                     .call()

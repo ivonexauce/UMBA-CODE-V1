@@ -1,0 +1,66 @@
+# Phase 2 local verification — 2026-12-20T18:10:22Z
+## git
+1a8d2f02c0a04899a591ceddfced10cea39bc2cd
+ M docs/API_GATEWAY.md
+ M docs/AUTHENTICATION.md
+ M docs/BACKAI_INTEGRATION.md
+ M docs/DOCKER_DEPLOYMENT.md
+ M docs/DOWNLOADS.md
+ M docs/INSTALLATION.md
+ M docs/KUBERNETES_DEPLOYMENT.md
+?? .umba
+?? docs/PENTEST_SCOPE.md
+?? docs/SECURITY_REASSESSMENT.md
+?? docs/evidence/production-hardening/phase2-local-checks.log
+## umba bun test
+gateway/test/hardening.test.ts:
+{"level":"error","time":"2026-12-20T18:10:24.710Z","message":"backai auth proxy failed","error":"getaddrinfo ENOTFOUND customer-app"}
+{"level":"error","time":"2026-12-20T18:10:24.718Z","message":"backai auth proxy failed","error":"getaddrinfo ENOTFOUND customer-app"}
+
+ 162 pass
+ 0 fail
+ 2012 expect() calls
+Ran 162 tests across 14 files. [1.75s]
+## gateway oxlint
+exit=0
+## core permissions/shell
+  ignores: 0,
+}
+
+ 280 pass
+ 7 skip
+ 0 fail
+ 1390 expect() calls
+Ran 287 tests across 2 files. [10.38s]
+## desktop guardrails
+private strings: 1577 files checked, errors: 0
+==> motion-check
+motion-check: ok (245 files scanned)
+guardrails: ok (14/14 passed in 6.6s)
+## updater trust Rust
+test release_manifest_sign_verify_and_tamper_rejection ... ok
+test monotonic_sequence_blocks_downgrade_and_equivocation ... ok
+test signed_target_verifies_and_tampering_is_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+   Doc-tests umba_updater_trust_test
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## desktop release pipeline tests
+bun test v1.4.5 (a7733435c)
+
+ 5 pass
+ 0 fail
+ 73 expect() calls
+Ran 5 tests across 1 file. [9.00ms]
+## compose prod tests
+bun test v1.4.5 (a7733435c)
+
+ 4 pass
+ 0 fail
+ 27 expect() calls
+Ran 4 tests across 1 file. [634.00ms]

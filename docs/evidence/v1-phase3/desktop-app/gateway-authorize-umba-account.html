@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1c2e">
+<title>Sign in · UMBA CODE</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/desktop-auth.css">
+</head>
+<body data-page="authorize" data-state="st-phase3-closeout-20261220">
+<main class="shell">
+<header class="brand"><img src="/assets/mark.svg" alt="UMBA CODE" width="44" height="44"><div><p class="brand-eyebrow">UMBA Consulting Engineers</p><h1>UMBA CODE</h1></div></header>
+<section class="card" aria-labelledby="auth-heading">
+<p class="kicker">UMBA CODE Desktop</p>
+<h2 id="auth-heading">Sign in to UMBA CODE</h2>
+<p class="lede">Sign in or create your UMBA Account in your system browser. After verification you return to the UMBA CODE desktop app.</p>
+<div id="auth-continue-box" class="continue-box" hidden>
+<p id="auth-continue-text"></p>
+<button id="auth-continue" class="secondary" type="button">Continue to UMBA CODE</button>
+</div>
+<div class="tabs" role="tablist" aria-label="Account access">
+<button class="tab" type="button" role="tab" data-auth-mode="signin" aria-selected="true">Sign in</button>
+<button class="tab" type="button" role="tab" data-auth-mode="signup" aria-selected="false">Create account</button>
+</div>
+<form id="auth-form" novalidate>
+<label class="field" id="auth-name-field" hidden><span>Name</span><input id="auth-name" name="name" type="text" autocomplete="name" placeholder="Your name" maxlength="200"></label>
+<label class="field"><span>Email</span><input id="auth-email" name="email" type="email" autocomplete="email" placeholder="you@company.com" maxlength="254" required></label>
+<label class="field"><span>Password</span><input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="At least 8 characters" minlength="8" maxlength="200" required></label>
+<button id="auth-submit" class="primary" type="submit">Sign in &amp; continue</button>
+</form>
+<p id="auth-error" class="error" role="alert"></p>
+<p id="auth-status" class="status" role="status"></p>
+<p class="fineprint">Account sign-in is separate from AI model provider credentials. Model API keys are configured in UMBA CODE and are never sent to this page or to UMBA Account identity services.</p>
+</section>
+<footer class="meta"><span>Secured by UMBA Account</span><span>PKCE · state · OS keychain</span></footer>
+</main>
+<script src="/assets/desktop-auth.js" defer></script>
+</body>
+</html>

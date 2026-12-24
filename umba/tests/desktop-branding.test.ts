@@ -197,7 +197,7 @@ describe("UMBA CODE product palette and metadata", () => {
     expect(rune["rune.home.noServer.title"]).toBe("No UMBA CODE server found")
     expect(official["settings.about.description"]).toBe("UMBA CODE, the AI-powered software development environment")
     expect(official["settings.about.copyright"]).toBe("© UMBA Consulting Engineers")
-    expect(official["settings.about.website"]).toBe("github.com/anomalyco/opencode")
+    expect(official["settings.about.website"]).toBe("https://github.com/ivonexauce/UMBA-CODE-V1")
     expect(official["settings.about.trademark"]).toContain("UMBA CODE is an independent distribution")
     expect(official["plugin.updater.action.download"]).toBe("Download UMBA CODE")
     expect(official["plugin.updater.check.unavailable"]).toContain("UMBA CODE")
@@ -396,7 +396,7 @@ describe("UMBA CODE product palette and metadata", () => {
     expect(locale.title).toBe("UMBA Account")
     expect(locale.description).toBe("Sign in to UMBA CODE with your UMBA Account through your system browser.")
     expect(locale["signedOut.description"]).toBe(
-      "Sign in with your UMBA Account to connect UMBA CODE on this device. Sign-in opens in your system browser.",
+      "Continue using UMBA CODE without an account. Sign in to connect additional UMBA services.",
     )
     expect(locale["signedIn.description"]).toBe("Connected through your UMBA Account (tenant {{tenant}}).")
     expect(locale["action.signIn"]).toBe("Sign in")

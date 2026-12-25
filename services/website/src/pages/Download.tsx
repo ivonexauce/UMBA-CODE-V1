@@ -47,19 +47,19 @@ const platformCards: { os: Exclude<OperatingSystem, "unknown">; label: string; f
     os: "macos",
     label: "macOS",
     formats: "DMG · PKG · archives",
-    note: "macOS arm64 and x64 desktop builds passed CI verification. No public installer is published yet.",
+    note: "macOS arm64 and x64 desktop builds passed CI verification. Built in CI — public download not yet available.",
   },
   {
     os: "windows",
     label: "Windows",
     formats: "EXE · MSI · archives",
-    note: "Windows x64 desktop build passed CI verification. No public installer is published yet.",
+    note: "Windows x64 desktop build passed CI verification. Built in CI — public download not yet available.",
   },
   {
     os: "linux",
     label: "Linux",
     formats: "AppImage · DEB · RPM · archives",
-    note: "Linux x64 and arm64 desktop builds passed CI verification. No public installer is published yet.",
+    note: "Linux x64 and arm64 desktop builds passed CI verification. Built in CI — public download not yet available.",
   },
 ]
 
@@ -329,7 +329,8 @@ export function DownloadPage() {
             <p>
               When this page was built ({SITE_UPDATED_LABEL}), the repository had <strong>zero releases and zero tags</strong>. The live panel below
               checks GitHub in your browser. Until maintainers publish signed artifacts to GitHub Releases, there is nothing to install and the
-              platform cards show <Badge tone="neutral">Coming soon</Badge>. Do not install UMBA CODE from unofficial mirrors.
+              platform cards show <Badge tone="neutral">Coming soon</Badge>. CI build artifacts are not public downloads. Do not install UMBA CODE
+              from unofficial mirrors.
             </p>
           </Callout>
 
@@ -487,13 +488,14 @@ export function DownloadPage() {
               <h3>Installed desktop app</h3>
               <ul className="check-list">
                 <li>
-                  <Icon name="alert" size={15} /> No signed installers are published yet for any operating system.
+                  <Icon name="alert" size={15} /> No public installers are published yet for any operating system.
                 </li>
                 <li>
-                  <Icon name="check" size={15} /> macOS arm64 is the only desktop build compiled and rendered offscreen in verification.
+                  <Icon name="check" size={15} /> CI builds passed for macOS arm64/x64, Windows x64 and Linux x64/arm64.
                 </li>
                 <li>
-                  <Icon name="alert" size={15} /> Windows and Linux desktop builds were not compiled or tested on the verification host.
+                  <Icon name="alert" size={15} /> Desktop runtime and offscreen rendering were exercised on macOS arm64 only; Windows and Linux
+                  desktop UIs were not interactively tested.
                 </li>
                 <li>
                   <Icon name="alert" size={15} /> OS keychain dialogs and interactive browser-handoff clicks were not exercised end-to-end.
@@ -507,7 +509,8 @@ export function DownloadPage() {
                   <Icon name="check" size={15} /> Bun 1.4.x (the repository pins <code className="inline-code">bun@1.4.4</code>)
                 </li>
                 <li>
-                  <Icon name="check" size={15} /> Rust toolchain for the native Rune desktop app (macOS arm64 exercised)
+                  <Icon name="check" size={15} /> Rust toolchain for the native Rune desktop app (CI builds passed; local runtime verification on macOS
+                  arm64)
                 </li>
                 <li>
                   <Icon name="check" size={15} /> Docker Compose for the self-hosted gateway stack

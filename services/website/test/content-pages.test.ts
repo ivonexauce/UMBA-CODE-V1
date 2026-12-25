@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { bootApp, type BootedApp, type DomApp } from "./dom"
-import { RELEASES_API_URL, RELEASES_URL } from "../src/data/site"
+import { RELEASES_API_URL, RELEASES_URL, REPO_URL } from "../src/data/site"
 import { docs } from "../src/data/docs"
 import { directoryEntries } from "../src/data/models"
 
@@ -186,7 +186,18 @@ describe("Download Centre", () => {
       expect(cards.length).toBe(3)
       for (const card of cards) {
         expect(card.querySelector(".badge")?.textContent).toBe("Coming soon")
+        expect(card.textContent).toContain("Built in CI — public download not yet available.")
       }
+      expect(document.body.textContent).toContain("CI builds passed for macOS arm64/x64, Windows x64 and Linux x64/arm64")
+      expect(document.body.textContent).toContain("CI build artifacts are not public downloads")
+      expect(document.querySelector(".asset-table")).toBeNull()
+      expect(document.querySelectorAll('.download-live-panel a[href*="/actions/"]').length).toBe(0)
+      expect(document.querySelectorAll('.download-live-panel a[href*="artifacts"]').length).toBe(0)
+      const panelHrefs = Array.from(document.querySelectorAll(".download-live-panel a")).map((anchor) => anchor.getAttribute("href"))
+      expect(panelHrefs.length).toBeGreaterThan(0)
+      expect(
+        panelHrefs.every((href) => href === RELEASES_URL || href === REPO_URL || (href?.startsWith("/") ?? false)),
+      ).toBe(true)
       const releaseLinks = Array.from(document.querySelectorAll(".download-live-panel a")).filter(
         (anchor) => anchor.textContent?.includes("View all releases on GitHub"),
       )

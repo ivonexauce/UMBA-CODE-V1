@@ -32,7 +32,7 @@ bun run build        # expect 41 routes + 404.html, sitemap.xml, robots.txt, csp
 git status --short   # ensure dist/ has no untracked .ssr/ or node_modules; commit dist/ changes
 ```
 
-On the current branch the build produces CSP hash `sha256-TfUL0tPpi6CjnJ+mWT48RFqx3K1jbB0v/07i68dBpGM=` and a new bundle `dist/static/index-B6VM-QRW.js` (replacing `index-BYgbPM_p.js`). Rebuilds after future content changes may change the hashed bundle name and CSP hash; always commit the freshly generated `dist/`.
+The current committed build produces CSP hash `sha256-rGjE8QeHN8NTg4Ecm79LL2VQQjjN4MJcdF9Sr4z/J7g=` and bundle `dist/static/index-D2jLJWZW.js` (replacing `index-B6VM-QRW.js`). Rebuilds after future content changes may change the hashed bundle name and CSP hash; always commit the freshly generated `dist/`.
 
 ## 3. Hostinger deployment steps (owner action)
 
@@ -73,7 +73,7 @@ Expected headers on `/` (set by `server.mjs`, plus Hostinger CDN additions):
 - `Strict-Transport-Security` on HTTPS, `Cache-Control: no-cache` for public HTML
 - Hostinger may add a second `Content-Security-Policy: upgrade-insecure-requests`; browsers intersect both, so the site must not load HTTP subresources (it does not).
 
-Confirm the downloaded HTML references the new hashed bundle (`/static/index-B6VM-QRW.js`) and that `https://code.umbaconsulting.com/static/index-B6VM-QRW.js` returns 200.
+Confirm the downloaded HTML references the current hashed bundle (`/static/index-D2jLJWZW.js`) and that `https://code.umbaconsulting.com/static/index-D2jLJWZW.js` returns 200.
 
 ## 5. Optional gateway proxy
 

@@ -47,19 +47,19 @@ const platformCards: { os: Exclude<OperatingSystem, "unknown">; label: string; f
     os: "macos",
     label: "macOS",
     formats: "DMG · PKG · archives",
-    note: "A macOS arm64 desktop build was compiled and rendered offscreen in verification. No public installer is published yet.",
+    note: "macOS arm64 and x64 desktop builds passed CI verification. No public installer is published yet.",
   },
   {
     os: "windows",
     label: "Windows",
     formats: "EXE · MSI · archives",
-    note: "Windows desktop builds were not compiled or tested on the verification host.",
+    note: "Windows x64 desktop build passed CI verification. No public installer is published yet.",
   },
   {
     os: "linux",
     label: "Linux",
     formats: "AppImage · DEB · RPM · archives",
-    note: "Linux desktop builds were not compiled or tested on the verification host. Linux engine binaries were used in gateway images.",
+    note: "Linux x64 and arm64 desktop builds passed CI verification. No public installer is published yet.",
   },
 ]
 

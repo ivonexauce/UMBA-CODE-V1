@@ -2,6 +2,7 @@
   "desktop": {
     "cargoGit": {
       "https://github.com/anomalyco/psychoscript#4afd35dcbc47fad83a18cbe259e9de957f16a6f7": "sha256-Q+hMdgZ77mO/0xut/t3k3DB2UGg6GwvSInlZ/NQwB0c=",
+      "https://github.com/anomalyco/rune#6c45abd088ebae4649d0527bfba10c85974133b2": "sha256-CPPPfS2Ji6GlJDKO75T9ovs9TRWql6LivVsNbagjPg4=",
       "https://github.com/anomalyco/rune#8da48832ac1b05584ce58d46d963120a4530b344": "sha256-D8O05XIBnuifExiYTv/WZUuewUOz0ah4T+YfbfqBGkk="
     },
     "ghosttyVtTarball": "sha256-7Veum5VYHIjyYU6XbB0/FGwC1EOjwmE5IA653m5kXrQ=",

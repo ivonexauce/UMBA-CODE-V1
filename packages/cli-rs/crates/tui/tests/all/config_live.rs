@@ -170,12 +170,12 @@ fn two_quick_writes_both_reach_the_file() {
 }
 
 #[test]
-fn removing_theme_from_cli_json_reverts_to_opencode() {
+fn removing_theme_from_cli_json_reverts_to_umba() {
     let home = opencode_util::temp::tempdir().unwrap();
     let app = TestApp::new(100, 30);
     let (tui, file) = mount_with_file(&app, home.path(), "{}\n");
     let default_bg = tui.theme.borrow().theme().background.base;
-    assert_eq!(tui.theme.borrow().selected(), "opencode");
+    assert_eq!(tui.theme.borrow().selected(), "umba");
 
     let replace = |content: &str| {
         let temp = file.with_extension("json.edit");
@@ -189,7 +189,7 @@ fn removing_theme_from_cli_json_reverts_to_opencode() {
     assert_ne!(tui.theme.borrow().theme().background.base, default_bg);
 
     replace("{}\n");
-    assert!(app.wait_until(WAIT, || tui.theme.borrow().selected() == "opencode"), "theme removal did not revert");
+    assert!(app.wait_until(WAIT, || tui.theme.borrow().selected() == "umba"), "theme removal did not revert");
     assert_eq!(tui.theme.borrow().theme().background.base, default_bg);
 
     // Removing only theme.name reverts the theme while keeping the pinned mode.
@@ -199,7 +199,7 @@ fn removing_theme_from_cli_json_reverts_to_opencode() {
     let gruvbox_light_bg = tui.theme.borrow().theme().background.base;
 
     replace("{\n  \"theme\": { \"mode\": \"light\" }\n}\n");
-    assert!(app.wait_until(WAIT, || tui.theme.borrow().selected() == "opencode"), "theme.name removal did not revert");
+    assert!(app.wait_until(WAIT, || tui.theme.borrow().selected() == "umba"), "theme.name removal did not revert");
     assert_eq!(tui.theme.borrow().mode(), opencode_tui_ui::theme::ThemeMode::Light);
     assert_ne!(tui.theme.borrow().theme().background.base, gruvbox_light_bg);
 }

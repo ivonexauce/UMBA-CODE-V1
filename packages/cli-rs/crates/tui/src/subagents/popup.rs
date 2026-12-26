@@ -656,9 +656,13 @@ impl Popup {
         {
             let mut state = self.state.borrow_mut();
             state.show = if state.show == show { Show::Active } else { show };
+            state.selected = None;
             state.offset = 0;
         }
         self.rebuild(&tui);
+        // TypeScript resets the subagent selection to index 0 when the activity filter toggles.
+        let first = self.state.borrow().rows.first().and_then(|row| row.key.clone());
+        self.state.borrow_mut().selected = first;
         self.draw();
     }
 

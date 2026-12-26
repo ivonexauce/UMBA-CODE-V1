@@ -7,14 +7,38 @@
 #   umba/scripts/deploy.sh config
 #   umba/scripts/deploy.sh up -d --build
 #
-# Only postgres, runtime, customer-app, and gateway are started. BackAI's
-# dashboard, agentfield, litellm, minio, and browser sidecar are not part of
-# the minimal profile.
+# Active services by default: postgres, runtime, customer-app, and gateway
+# (plus mock-llm only when the dev overlay is selected). BackAI's dashboard,
+# agentfield, litellm, minio, supportdesk-agent, and browser sidecar are moved
+# to the explicit "umba-excluded" profile so a plain `up -d` never starts or
+# publishes them. Enabling that profile is unsupported in the minimal UMBA
+# profile; review BackAI's own exposure and secrets first if you do.
 services:
   postgres:
     # Postgres is reachable only on the compose network.
     ports: !reset []
     restart: unless-stopped
+
+  minio:
+    profiles: !override ["umba-excluded"]
+    ports: !reset []
+    volumes: !reset []
+
+  litellm:
+    profiles: !override ["umba-excluded"]
+    ports: !reset []
+    volumes: !reset []
+
+  agentfield:
+    profiles: !override ["umba-excluded"]
+    ports: !reset []
+
+  dashboard:
+    profiles: !override ["umba-excluded"]
+    ports: !reset []
+
+  supportdesk-agent:
+    profiles: !override ["umba-excluded"]
 
   runtime:
     environment:
@@ -73,6 +97,22 @@ services:
       UMBA_EXTRA_MODELS: ${UMBA_EXTRA_MODELS:-}
       UMBA_ENGINE_UID_BASE: ${UMBA_ENGINE_UID_BASE:-20000}
       UMBA_MAX_PROMPT_CHARS: ${UMBA_MAX_PROMPT_CHARS:-100000}
+      UMBA_PROVIDER_ENCRYPTION_KEY: ${UMBA_PROVIDER_ENCRYPTION_KEY:-}
+      UMBA_DESKTOP_CLIENT_ID: ${UMBA_DESKTOP_CLIENT_ID:-umba-code-desktop}
+      UMBA_DESKTOP_REDIRECT_URI: ${UMBA_DESKTOP_REDIRECT_URI:-}
+      UMBA_DESKTOP_ACCESS_TTL_SECONDS: ${UMBA_DESKTOP_ACCESS_TTL_SECONDS:-900}
+      UMBA_DESKTOP_REFRESH_TTL_SECONDS: ${UMBA_DESKTOP_REFRESH_TTL_SECONDS:-2592000}
+      UMBA_DESKTOP_FLOW_TTL_SECONDS: ${UMBA_DESKTOP_FLOW_TTL_SECONDS:-600}
+      UMBA_DESKTOP_CODE_TTL_SECONDS: ${UMBA_DESKTOP_CODE_TTL_SECONDS:-120}
+      UMBA_ENGINE_READY_TIMEOUT_MS: ${UMBA_ENGINE_READY_TIMEOUT_MS:-60000}
+      UMBA_DISABLE_MODELS_FETCH: ${UMBA_DISABLE_MODELS_FETCH:-true}
+      UMBA_TRUST_PROXY: ${UMBA_TRUST_PROXY:-false}
+      UMBA_API_RATE_LIMIT_PER_MINUTE: ${UMBA_API_RATE_LIMIT_PER_MINUTE:-600}
+      UMBA_AUTH_RATE_LIMIT_PER_MINUTE: ${UMBA_AUTH_RATE_LIMIT_PER_MINUTE:-120}
+      UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE: ${UMBA_DESKTOP_AUTH_RATE_LIMIT_PER_MINUTE:-240}
+      UMBA_AUDIT_LOG: ${UMBA_AUDIT_LOG:-/data/audit.jsonl}
+      UMBA_METRICS_TOKEN: ${UMBA_METRICS_TOKEN:-}
+      UMBA_LOG_LEVEL: ${UMBA_LOG_LEVEL:-info}
       BACKAI_RUNTIME_URL: http://runtime:8080
       BACKAI_CUSTOMER_APP_URL: http://customer-app:3000
     volumes:

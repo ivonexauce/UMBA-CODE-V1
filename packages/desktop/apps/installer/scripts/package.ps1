@@ -1,9 +1,9 @@
-# Builds OpenCode (Rune)'s Windows artifacts into -Out:
+# Builds UMBA CODE (Rune)'s Windows artifacts into -Out:
 #
-#   OpenCode-Rune-<version>-windows-<arch>.tar.zst    the install folder (opencode-desktop.exe, opencode-desktop.dll,
+#   UMBA-CODE-Rune-<version>-windows-<arch>.tar.zst    the install folder (opencode-desktop.exe, opencode-desktop.dll,
 #                                                     i18n/ non-English locales, the toasts' icon, the licences), the updater's windows-<arch>-zst target
-#   OpenCode-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
-#   OpenCode-Rune-<version>-windows-<arch>-setup.exe  the setup, with the .tar.zst payload embedded
+#   UMBA-CODE-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
+#   UMBA-CODE-Rune-<version>-windows-<arch>-setup.exe  the setup, with the .tar.zst payload embedded
 #
 #   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|dev] [-Arch x64|arm64]
 #        [-Cargo <command>] [-Payload <archive>] [-NoPgo] [-StaleProfileOk]
@@ -33,7 +33,7 @@
 #
 # Environment, as the macOS build reads it (every artifact of a build gets the same):
 #   OPENCODE_RUNE_VERSION, OPENCODE_RUNE_BUILD_CHANNEL   required; `opencode-desktop --version` must report them
-#   OPENCODE_RUNE_WINDOW_TITLE                           default "OpenCode" on stable, "OpenCode Dev" on dev/other
+#   OPENCODE_RUNE_WINDOW_TITLE                           default "UMBA CODE" on stable, "UMBA CODE Dev" on dev/other
 #   OPENCODE_RUNE_BUNDLE_ID                              default "ai.opencode.desktop" on stable, "ai.opencode.desktop.dev" on dev, "ai.opencode.desktop.local" on other
 #   OPENCODE_RUNE_URL_SCHEME                             default "opencode" on stable/dev, "opencode-local" on other
 #
@@ -76,7 +76,7 @@ $profileDir = switch ($Profile) { 'release' { 'release' } 'release-thin' { 'rele
 [string[]]$profileFlags = @(switch ($Profile) { 'release' { '--release' } 'release-thin' { '--profile', 'release-thin' } default { } })
 $bin = Join-Path $target $profileDir
 [string[]]$flags = $profileFlags + @(if ($cross) { '--target', $triple })
-$stem = "OpenCode-Rune-$version-windows-$Arch"
+$stem = "UMBA-CODE-Rune-$version-windows-$Arch"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 
@@ -226,7 +226,28 @@ if ($Payload) {
                 New-Item -ItemType Directory -Force $smokeRaw | Out-Null
                 $env:LLVM_PROFILE_FILE = Join-Path $smokeRaw 'version-%m-%p.profraw'
             }
-            $reported = (& $exe --version | Out-String).Trim()
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $exe
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            [void]$psi.ArgumentList.Add('--version')
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            try {
+                $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+                $stderrTask = $proc.StandardError.ReadToEndAsync()
+                if (-not $proc.WaitForExit(120000)) {
+                    try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
+                    throw 'opencode-desktop --version timed out after 120 seconds'
+                }
+                $reported = $stdoutTask.GetAwaiter().GetResult().Trim()
+                $versionErr = $stderrTask.GetAwaiter().GetResult().Trim()
+                if ($proc.ExitCode -ne 0) {
+                    throw "opencode-desktop --version exited with code $($proc.ExitCode): $versionErr"
+                }
+            } finally {
+                $proc.Dispose()
+            }
         } finally {
             if ($null -eq $prevLlvmProfile) {
                 Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction SilentlyContinue
@@ -262,9 +283,12 @@ if ($Payload) {
 
     $zip = Join-Path $Out "$stem.zip"
     Remove-Item -Force $zip -ErrorAction SilentlyContinue
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+    Write-Host "creating $zip"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Fastest, $false)
     $tarZst = Join-Path $Out "$stem.tar.zst"
     Remove-Item -Force $tarZst -ErrorAction SilentlyContinue
+    Write-Host "creating $tarZst"
     $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
     $zstLevel = if ($channel -eq 'stable') { 19 } else { 3 }
     & "$env:SystemRoot\System32\tar.exe" --format paxr --zstd --options "zstd:compression-level=$zstLevel,zstd:threads=0" -cf $tarZst -C $stage -- @entries
@@ -275,6 +299,7 @@ if ($Payload) {
     if ($isRelease -and $symbols) { Copy-Item (Join-Path $appBin $(if ($thin) { 'opencode_desktop_app.pdb' } else { 'opencode_desktop.pdb' })) $Out }
 }
 
+Write-Host "building Windows setup for $stem"
 $env:OPENCODE_RUNE_SETUP_PAYLOAD = $embed
 try {
     Invoke-Cargo (@('build', '-p', 'opencode-rune-setup') + $flags)

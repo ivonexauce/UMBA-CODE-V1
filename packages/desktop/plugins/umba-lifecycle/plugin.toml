@@ -1,0 +1,56 @@
+#:schema ../plugin.schema.json
+id = "umba-lifecycle"
+name = "UMBA Lifecycle"
+version = "1.0.0"
+contract = "1.21"
+description = "Optional Docker, Docker Compose, Kubernetes and Helm lifecycle assistance with allow-listed commands, explanations and explicit confirmation before changes"
+entry = "init.js"
+app = "app.js"
+capabilities = ["process"]
+
+[[stores]]
+name = "projectDir"
+scope = "global"
+
+[[stores]]
+name = "environment"
+scope = "global"
+
+[[stores]]
+name = "kubernetesContext"
+scope = "global"
+
+[[settings_search]]
+id = "settings-umba-lifecycle-project"
+page = "umba-lifecycle"
+title = "Project folder"
+description = "Absolute folder Docker Compose and kubectl run in"
+keywords = "docker kubernetes project folder directory cwd"
+
+[[settings_search]]
+id = "settings-umba-lifecycle-environment"
+page = "umba-lifecycle"
+title = "Lifecycle environment"
+description = "Marks mutating actions as development or production"
+keywords = "environment development production confirmation safety"
+
+[[settings_search]]
+id = "settings-umba-lifecycle-context"
+page = "umba-lifecycle"
+title = "Kubernetes context"
+description = "Optional context name for kubectl and Helm commands"
+keywords = "kubectl context kubeconfig helm kubernetes"
+
+[[settings_search]]
+id = "settings-umba-lifecycle-docker"
+page = "umba-lifecycle"
+title = "Docker and Compose actions"
+description = "Detect Docker, build, run, inspect, logs, stop and cleanup"
+keywords = "docker compose build run logs stop cleanup volumes networks registry"
+
+[[settings_search]]
+id = "settings-umba-lifecycle-kubernetes"
+page = "umba-lifecycle"
+title = "Kubernetes and Helm actions"
+description = "Contexts, pods, deployments, services, logs, events, rollout, scale, rollback and apply"
+keywords = "kubectl helm pods deployments services scale rollback apply"

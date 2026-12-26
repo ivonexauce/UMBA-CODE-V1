@@ -97,7 +97,7 @@ pub struct RunTheme {
 /// What the theme is resolved from.
 #[derive(Clone, Debug, Default)]
 pub struct ThemeInput {
-    /// `theme.name` from `cli.json`, `opencode` when unset.
+    /// `theme.name` from `cli.json`, `umba` when unset.
     pub name: Option<String>,
     /// `theme.mode` from `cli.json`, used when the terminal does not report its background.
     pub mode: Option<ThemeMode>,
@@ -114,7 +114,7 @@ pub fn resolve(input: &ThemeInput) -> RunTheme {
     if input.mono {
         return mono(mode);
     }
-    let name = input.name.as_deref().unwrap_or("opencode");
+    let name = input.name.as_deref().unwrap_or("umba");
     let indexed = indexed(input.palette.as_ref());
     if name == "system" && colors.is_none() {
         return map(&fallback(mode), &indexed, false);
@@ -126,7 +126,7 @@ pub fn resolve(input: &ThemeInput) -> RunTheme {
     } else if let Ok(custom) = discover(&input.directories) {
         catalog.set_custom(custom);
     }
-    // Mini keeps the terminal background, so a theme without this mode falls back to opencode.
+    // Mini keeps the terminal background, so a theme without this mode falls back to umba.
     let resolved = catalog.load(name, mode).ok().filter(|loaded| loaded.mode == mode).map(|loaded| loaded.theme);
     let system = name == "system" && resolved.is_some();
     let theme = resolved.unwrap_or_else(|| fallback(mode));
@@ -138,7 +138,7 @@ pub fn resolve(input: &ThemeInput) -> RunTheme {
 }
 
 fn fallback(mode: ThemeMode) -> UiTheme {
-    Catalog::default().load("opencode", mode).expect("the built-in opencode theme resolves").theme
+    Catalog::default().load("umba", mode).expect("the built-in umba theme resolves").theme
 }
 
 /// The 256 palette slots: the terminal's colors where it reported them, else xterm's.

@@ -1,0 +1,13 @@
+{
+  "schema": "umba-update-manifest/v1",
+  "version": "{{VERSION}}",
+  "channel": "{{CHANNEL}}",
+  "platform": "{{PLATFORM}}",
+  "artifact": "{{ARTIFACT_NAME}}",
+  "artifact_sha256": "{{ARTIFACT_SHA256}}",
+  "artifact_size": {{ARTIFACT_SIZE}},
+  "min_version": "{{MIN_VERSION}}",
+  "mandatory": {{MANDATORY}},
+  "published_at": "{{PUBLISHED_AT}}",
+  "signature": ""
+}

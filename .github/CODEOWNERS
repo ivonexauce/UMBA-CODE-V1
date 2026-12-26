@@ -1,3 +1,13 @@
-# CI and releases. Release jobs that hold secrets run only .github/workflows/release.yml and .github/release/,
-# which makes this path the release security boundary. It is the only path that needs a code owner review.
-/.github/ @thdxr @Hona
+# UMBA CODE repository code owners.
+# The maintainer account below is the only verified repository administrator
+# for ivonexauce/UMBA-CODE-V1. Update this file when additional maintainers
+# with write access are appointed.
+*                       @ivonexauce
+
+# Release, CI and security boundary.
+/.github/               @ivonexauce
+/SECURITY.md            @ivonexauce
+
+# Production gateway and official website.
+/umba/gateway/          @ivonexauce
+/services/website/      @ivonexauce

@@ -96,24 +96,93 @@ db.exec(`
     updated_at INTEGER NOT NULL,
     UNIQUE(workspace_id, provider_id)
   );
+  CREATE TABLE IF NOT EXISTS desktop_auth_flows (
+    state TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    code_challenge TEXT NOT NULL,
+    code_challenge_method TEXT NOT NULL DEFAULT 'S256',
+    status TEXT NOT NULL DEFAULT 'pending',
+    tenant_id TEXT,
+    user_id TEXT,
+    email TEXT,
+    name TEXT,
+    session_enc TEXT,
+    code_hash TEXT,
+    code_enc TEXT,
+    code_expires_at INTEGER,
+    code_used_at INTEGER,
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS desktop_auth_sessions (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    email TEXT,
+    name TEXT,
+    session_enc TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_refreshed_at INTEGER NOT NULL,
+    revoked_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS desktop_auth_tokens (
+    token_hash TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES desktop_auth_sessions(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    revoked_at INTEGER,
+    replaced_by TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS desktop_auth_tokens_session ON desktop_auth_tokens(session_id);
+  CREATE INDEX IF NOT EXISTS desktop_auth_sessions_expiry ON desktop_auth_sessions(revoked_at, created_at);
+  CREATE TABLE IF NOT EXISTS gateway_usage_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id TEXT NOT NULL,
+    workspace_id TEXT,
+    kind TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    occurred_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS gateway_usage_tenant_time ON gateway_usage_events(tenant_id, occurred_at);
 `)
 for (const suffix of ["-wal", "-shm"]) {
   const file = `${dbPath}${suffix}`
   if (existsSync(file)) chmodSync(file, 0o600)
+}
+const SECRET_PREFIX = "enc:v1:"
+
+// Existing databases may predate at-rest encryption; seal workspace credentials before serving.
+migrateWorkspaceSecrets()
+
+function sealSecret(value: string): string {
+  if (value === "") return ""
+  return `${SECRET_PREFIX}${encryptSecret(value)}`
+}
+
+function openSecret(value: string): string {
+  if (!value.startsWith(SECRET_PREFIX)) return value
+  return decryptSecret(value.slice(SECRET_PREFIX.length))
+}
+
+function openWorkspaceRow(row: WorkspaceRow): WorkspaceRow {
+  return { ...row, engine_key: openSecret(row.engine_key), engine_password: openSecret(row.engine_password) }
 }
 
 export function listWorkspaces(tenantId: string): WorkspaceRow[] {
   return db
     .query<WorkspaceRow, [string]>("SELECT * FROM workspaces WHERE tenant_id = ? ORDER BY created_at ASC")
     .all(tenantId)
+    .map(openWorkspaceRow)
 }
 
 export function getWorkspace(tenantId: string, workspaceId: string): WorkspaceRow | null {
-  return (
+  const row =
     db
       .query<WorkspaceRow, [string, string]>("SELECT * FROM workspaces WHERE tenant_id = ? AND id = ?")
       .get(tenantId, workspaceId) ?? null
-  )
+  return row ? openWorkspaceRow(row) : null
 }
 
 export function nextWorkspaceSlot(): number {
@@ -124,7 +193,37 @@ export function nextWorkspaceSlot(): number {
 export function insertWorkspace(row: WorkspaceRow) {
   db.query(
     "INSERT INTO workspaces (id, tenant_id, name, created_at, slot, engine_key, engine_password) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(row.id, row.tenant_id, row.name, row.created_at, row.slot, row.engine_key, row.engine_password)
+  ).run(
+    row.id,
+    row.tenant_id,
+    row.name,
+    row.created_at,
+    row.slot,
+    sealSecret(row.engine_key),
+    sealSecret(row.engine_password),
+  )
+}
+
+/** Encrypt any pre-existing plaintext workspace credentials in place. Idempotent and safe to run at startup. */
+export function migrateWorkspaceSecrets(): number {
+  const rows = db
+    .query<{ id: string; engine_key: string; engine_password: string }, []>(
+      "SELECT id, engine_key, engine_password FROM workspaces",
+    )
+    .all()
+  const update = db.query("UPDATE workspaces SET engine_key = ?, engine_password = ? WHERE id = ?")
+  let migrated = 0
+  for (const row of rows) {
+    const engineKey = row.engine_key === "" || row.engine_key.startsWith(SECRET_PREFIX) ? row.engine_key : sealSecret(row.engine_key)
+    const enginePassword =
+      row.engine_password === "" || row.engine_password.startsWith(SECRET_PREFIX)
+        ? row.engine_password
+        : sealSecret(row.engine_password)
+    if (engineKey === row.engine_key && enginePassword === row.engine_password) continue
+    update.run(engineKey, enginePassword, row.id)
+    migrated += 1
+  }
+  return migrated
 }
 
 export function deleteWorkspaceRow(tenantId: string, workspaceId: string) {
@@ -237,7 +336,11 @@ function providerRowFromDb(row: {
 }): WorkspaceProviderRow {
   let settings: ProviderSettings = {}
   try {
-    settings = JSON.parse(row.settings_enc) as ProviderSettings
+    const plaintext = decryptSecret(row.settings_enc)
+    const parsed = JSON.parse(plaintext) as unknown
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      settings = parsed as ProviderSettings
+    }
   } catch {
     settings = {}
   }
@@ -283,20 +386,7 @@ export async function listWorkspaceProviders(
       created_at: number
       updated_at: number
     }>
-  const result: WorkspaceProviderRow[] = []
-  for (const row of rows) {
-    const provider = providerRowFromDb(row)
-    try {
-      provider.settings = (await decryptSecret(row.settings_enc)) as unknown as ProviderSettings
-      if (typeof provider.settings !== "object" || provider.settings === null || Array.isArray(provider.settings)) {
-        provider.settings = {}
-      }
-    } catch {
-      provider.settings = {}
-    }
-    result.push(provider)
-  }
-  return result
+  return rows.map(providerRowFromDb)
 }
 
 export function getWorkspaceProvider(
@@ -408,6 +498,51 @@ export function setWorkspaceProviderActive(
     .query("UPDATE workspace_providers SET is_active = ?, updated_at = ? WHERE tenant_id = ? AND workspace_id = ? AND provider_id = ?")
     .run(isActive ? 1 : 0, Date.now(), tenantId, workspaceId, providerId)
   return (result.changes ?? 0) > 0
+}
+
+// ─── gateway usage ledger ────────────────────────────────────────────────────
+
+export interface UsageEventInput {
+  tenantId: string
+  workspaceId?: string
+  kind: string
+  quantity: number
+  occurredAt?: number
+}
+
+export interface UsageSummaryRow {
+  kind: string
+  quantity: number
+  events: number
+}
+
+/** Record a gateway-observed usage fact (request counts, prompt characters, etc.). */
+export function recordUsageEvent(input: UsageEventInput): void {
+  const quantity = Math.max(0, Math.trunc(input.quantity))
+  db.query(
+    "INSERT INTO gateway_usage_events (tenant_id, workspace_id, kind, quantity, occurred_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(
+    input.tenantId,
+    input.workspaceId ?? null,
+    input.kind.slice(0, 64),
+    quantity,
+    input.occurredAt ?? Date.now(),
+  )
+}
+
+/** Aggregate gateway-observed usage for one tenant since a timestamp. */
+export function usageSummary(tenantId: string, sinceMs: number): UsageSummaryRow[] {
+  return db
+    .query<UsageSummaryRow, [string, number]>(
+      "SELECT kind, SUM(quantity) AS quantity, COUNT(*) AS events FROM gateway_usage_events WHERE tenant_id = ? AND occurred_at >= ? GROUP BY kind ORDER BY kind ASC",
+    )
+    .all(tenantId, sinceMs)
+    .map((row) => ({ kind: row.kind, quantity: Number(row.quantity) || 0, events: Number(row.events) || 0 }))
+}
+
+export function deleteUsageBefore(cutoffMs: number): number {
+  const result = db.query("DELETE FROM gateway_usage_events WHERE occurred_at < ?").run(cutoffMs)
+  return result.changes ?? 0
 }
 
 

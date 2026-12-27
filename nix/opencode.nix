@@ -89,20 +89,28 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   postInstall = lib.optionalString (stdenvNoCC.buildPlatform.canExecute stdenvNoCC.hostPlatform) ''
     # v2 dropped the `completion` subcommand; --completions is the global flag.
     # --completions also accepts sh, which emits the same script as bash.
-    # staged to files, substitute below rejects anything that is not a regular file
-    $out/bin/opencode --completions bash > opencode.bash
-    $out/bin/opencode --completions zsh > _opencode
-    $out/bin/opencode --completions fish > opencode.fish
+    # The compiled CLI name is "umba" (OPENCODE_CLI_NAME in
+    # packages/cli/script/build.ts), while this package installs the binary as
+    # opencode/opencode2, so the generated scripts are renamed to match the
+    # installed command before the opencode2 copies are derived from them.
+    $out/bin/opencode --completions bash > umba.bash
+    $out/bin/opencode --completions zsh > _umba
+    $out/bin/opencode --completions fish > umba.fish
+
+    substitute umba.bash opencode.bash --replace-fail umba opencode
+    substitute _umba _opencode --replace-fail umba opencode
+    substitute umba.fish opencode.fish --replace-fail umba opencode
 
     installShellCompletion --cmd opencode \
       --bash opencode.bash \
       --fish opencode.fish \
       --zsh _opencode
 
-    # OPENCODE_CLI_NAME is a build-time define, so the opencode2 copies are
-    # renamed rather than regenerated. --replace-fail is a global literal
-    # substitution, so any lowercase opencode that later appears in a
-    # description or help text ships as opencode2 in the opencode2 copy.
+    # The completion command name is baked at generation time, so the
+    # opencode2 copies are renamed rather than regenerated. --replace-fail is
+    # a global literal substitution, so any lowercase opencode that later
+    # appears in a description or help text ships as opencode2 in the
+    # opencode2 copy.
     substitute opencode.bash opencode2.bash --replace-fail opencode opencode2
     substitute _opencode _opencode2 --replace-fail opencode opencode2
     substitute opencode.fish opencode2.fish --replace-fail opencode opencode2

@@ -1,0 +1,65 @@
+# UMBA CODE development overlay (optional).
+#
+# Layer on top of deploy/compose.yaml when developing locally:
+#
+#   UMBA_DEPLOY_PROFILE=dev umba/scripts/deploy.sh up -d
+#   or: umba/scripts/deploy.sh -f deploy/compose.yaml -f deploy/compose.dev.yaml config
+#
+# Development-only behavior: gateway source is bind-mounted read-only and runs
+# under Bun --watch, BackAI ports are published on loopback for direct debugging,
+# and a deterministic mock LLM container replaces the production LLM gateway.
+# Never use this profile for a shared or production deployment.
+services:
+  gateway:
+    volumes:
+      - ${UMBA_REPO_ROOT:-.}/umba/gateway/src:/app/umba/gateway/src:ro
+      - ${UMBA_REPO_ROOT:-.}/umba/gateway/console:/app/umba/gateway/console:ro
+      - ${UMBA_REPO_ROOT:-.}/umba/gateway/package.json:/app/umba/gateway/package.json:ro
+      - ${UMBA_REPO_ROOT:-.}/umba/gateway/tsconfig.json:/app/umba/gateway/tsconfig.json:ro
+    command: ["bun", "--watch", "run", "src/server.ts"]
+
+  runtime:
+    environment:
+      AF_STACK_LLM_GATEWAY_ADAPTER: remote
+      AF_STACK_LLM_REMOTE_URL: http://mock-llm:4320
+      AF_STACK_LLM_REMOTE_TOKEN: ""
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      mock-llm:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${UMBA_DEV_RUNTIME_PORT:-18080}:8080"
+
+  customer-app:
+    ports:
+      - "127.0.0.1:${UMBA_DEV_CUSTOMER_APP_PORT:-13400}:3000"
+
+  postgres:
+    ports:
+      - "127.0.0.1:${UMBA_DEV_POSTGRES_PORT:-15433}:5432"
+
+  mock-llm:
+    image: oven/bun:1.4
+    working_dir: /app
+    command: ["bun", "/app/mock-llm.ts"]
+    environment:
+      MOCK_LLM_PORT: "4320"
+    volumes:
+      - ${UMBA_REPO_ROOT:-.}/umba/dev/mock-llm.ts:/app/mock-llm.ts:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    expose:
+      - "4320"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:4320/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped

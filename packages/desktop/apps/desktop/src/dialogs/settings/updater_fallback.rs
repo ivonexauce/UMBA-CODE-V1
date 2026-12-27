@@ -108,14 +108,14 @@ fn install_on_quit_enabled() -> bool {
 }
 
 /// Why updates are off: the isolated-run text when the updater said so (`ISOLATED`), else the
-/// package-manager text `action.ts` shows.
+/// unavailable text `action.ts` shows.
 fn disabled_description(error: Option<&str>) -> String {
     #[cfg(not(target_arch = "wasm32"))]
     if error == Some(opencode_feature_updater::ISOLATED) {
         return msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).");
     }
     let _ = error;
-    msg("check.unavailable", "This build is updated outside OpenCode, for example by your package manager.")
+    msg("check.unavailable", "Automatic updates are disabled for this UMBA CODE build.")
 }
 
 fn updater_error(app: &App) -> Option<String> {
@@ -137,13 +137,13 @@ fn view(app: &App, p: &Pal) -> El {
         Some("checking") => ("action.checking", "Checking…", "check.description", "Manually check for updates and install if available", None),
         Some("downloading") => ("action.downloading", "Downloading…", "check.description", "Manually check for updates and install if available", None),
         Some("ready") => ("action.installRestart", "Install and restart", "check.description", "Manually check for updates and install if available", Some("install")),
-        Some("download-required") => ("action.download", "Download OpenCode", "check.description", "Manually check for updates and install if available", Some("install")),
+        Some("download-required") => ("action.download", "Download UMBA CODE", "check.description", "Manually check for updates and install if available", Some("install")),
         Some("installing") => ("action.installing", "Installing…", "check.description", "Manually check for updates and install if available", None),
         Some("disabled") => (
             "action.unavailable",
             "Updates unavailable",
             "check.unavailable",
-            "This build is updated outside OpenCode, for example by your package manager.",
+            "Automatic updates are disabled for this UMBA CODE build.",
             None,
         ),
         Some(_) => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),
@@ -196,7 +196,7 @@ fn view(app: &App, p: &Pal) -> El {
         let auto_title = msg("autoCheck.title", "Check for updates automatically");
         let auto_desc = msg(
             "autoCheck.description",
-            "Check when OpenCode starts and every 10 minutes while it runs",
+            "Check when UMBA CODE starts and every 10 minutes while it runs",
         );
         let mut auto_sw = rune_kit::Switch::new(auto_on)
             .web()

@@ -1,47 +1,60 @@
-# Security
+# Security policy
 
-## IMPORTANT
+## Supported versions
 
-We do not accept AI generated security reports. We receive a large number of
-these and we absolutely do not have the resources to review them all. If you
-submit one that will be an automatic ban from the project.
+UMBA CODE V1 is a development preview. Security fixes are made on the default
+branch (`main`) and, when a release branch is active, on the latest release
+branch. Older snapshots and forks are not supported.
 
-## Threat Model
+## Reporting a vulnerability
 
-### Overview
+Do not open a public issue with exploit details, credentials, or personal data.
 
-OpenCode is an AI-powered coding assistant that runs locally on your machine. It provides an agent system with access to powerful tools including shell execution, file operations, and web access.
+1. Use GitHub's private vulnerability reporting for this repository:
+   <https://github.com/ivonexauce/UMBA-CODE-V1/security/advisories/new>.
+2. If private reporting is unavailable, open a minimal public issue asking the
+   maintainer for a private channel. Do not include technical details in that
+   issue.
+3. Include the affected component (desktop, gateway, CLI, website), version or
+   commit, reproduction steps, impact, and any suggested mitigation. Redact all
+   real secrets and personal data.
 
-### No Sandbox
+We aim to acknowledge reports within 5 business days and to agree a disclosure
+timeline with the reporter. Please allow a reasonable remediation window before
+public disclosure.
 
-OpenCode does **not** sandbox the agent. The permission system exists as a UX feature to help users stay aware of what actions the agent is taking - it prompts for confirmation before executing commands, writing files, etc. However, it is not designed to provide security isolation.
+## Scope
 
-If you need true isolation, run OpenCode inside a Docker container or VM.
+In scope:
 
-### Server Mode
+- UMBA CODE source code under `packages/`, `services/`, `umba/`, and deployment
+  manifests/scripts in this repository.
+- The official website at `https://code.umbaconsulting.com` and its production
+  server `services/website/server.mjs`.
+- Authentication, session, API-key, workspace-isolation, and secret-storage
+  code in `umba/gateway/` and the desktop account flow.
 
-Server mode is opt-in only. When enabled, set `OPENCODE_SERVER_PASSWORD` to require HTTP Basic Auth. Without this, the server runs unauthenticated (with a warning). It is the end user's responsibility to secure the server - any functionality it provides is not a vulnerability.
+Out of scope:
 
-### Out of Scope
+- Third-party model providers, GitHub, Hostinger, or other infrastructure not
+  controlled by this repository. Report those to the relevant provider.
+- Vulnerabilities that require a compromised local machine, an already exposed
+  administrator/root account, or unsupported self-modified builds.
+- Model prompt output or content decisions that do not cross a security
+  boundary.
+- Automated reports that contain only generic scanner output and no reproducible
+  impact. These will be closed without action; they are not a ban offence.
 
-| Category                        | Rationale                                                               |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| **Server access when opted-in** | If you enable server mode, API access is expected behavior              |
-| **Sandbox escapes**             | The permission system is not a sandbox (see above)                      |
-| **LLM provider data handling**  | Data sent to your configured LLM provider is governed by their policies |
-| **MCP server behavior**         | External MCP servers you configure are outside our trust boundary       |
-| **Malicious config files**      | Users control their own config; modifying it is not an attack vector    |
+## Handling secrets
 
----
+Never include live API keys, OAuth client secrets, session cookies, or private
+keys in issues, pull requests, logs, screenshots, or test fixtures. If a secret
+is committed, revoke and rotate it with the provider first, then contact the
+maintainer so the repository and history can be cleaned up in a coordinated way.
+See `docs/PHASE_7_CREDENTIAL_REMEDIATION_GUIDE.md` for the repository procedure.
 
-# Reporting Security Issues
+## Safe harbour
 
-We appreciate your efforts to responsibly disclose your findings, and will make every effort to acknowledge your contributions.
-
-To report a security issue, please use the GitHub Security Advisory ["Report a Vulnerability"](https://github.com/anomalyco/opencode/security/advisories/new) tab.
-
-The team will send a response indicating the next steps in handling your report. After the initial reply to your report, the security team will keep you informed of the progress towards a fix and full announcement, and may ask for additional information or guidance.
-
-## Escalation
-
-If you do not receive an acknowledgement of your report within 6 business days, you may send an email to security@anoma.ly
+We will not pursue legal action against researchers who act in good faith,
+respect this policy, avoid privacy violations and service disruption, and give
+us a reasonable opportunity to fix the issue before disclosure.

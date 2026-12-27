@@ -259,7 +259,7 @@ pub fn deps(transport: Arc<dyn Transport>) -> Deps {
     Deps {
         client: Client::with_transport("http://opencode.local", transport).unwrap(),
         directory: DIRECTORY.into(),
-        config: config(Info::default()),
+        config: config(component_info(json!({}))),
         roots: None,
         route: session_route("ses_a"),
         continue_: false,
@@ -277,7 +277,7 @@ pub fn decode(text: &str) -> Info {
 }
 
 pub fn still() -> Info {
-    Info { animations: Some(false), ..Info::default() }
+    component_info(json!({}))
 }
 
 /// Run the test body in UTC, spawning the same test in a child when needed.

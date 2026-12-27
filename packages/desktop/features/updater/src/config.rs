@@ -1,5 +1,12 @@
-//! OpenCode-specific `rune_update` configuration: dual-protocol `AnomalyFeed`
-//! (`anoma.ly/release` and `opencode.ai/update`), trust policies, and host hooks.
+//! UMBA CODE `rune_update` configuration: a compile-time UMBA-owned signed release feed
+//! (Anomaly Release v1 or Unified API schema), strict Ed25519 + monotonic-sequence trust,
+//! loopback-only unsigned debug feeds, and host hooks.
+//!
+//! Production builds have **no default update feed**. Auto-updates stay disabled unless
+//! `UMBA_UPDATE_FEED_URL`, `UMBA_UPDATE_ED25519_PUBLIC_KEYS`, and the platform signing identity
+//! (`UMBA_UPDATE_MAC_TEAM_ID` on macOS, `UMBA_UPDATE_WINDOWS_PUBLISHERS` on Windows) are all
+//! supplied at compile time. Upstream OpenCode/Anomaly update endpoints and signing identities
+//! are never trusted.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,7 +15,6 @@ use rune_update::config::{
     DEFAULT_CHECK_INTERVAL, DEFAULT_INITIAL_DELAY, DEFAULT_MANIFEST_TIMEOUT,
     UpdaterConfig as RuneUpdaterConfig,
 };
-const DEFAULT_SERVICE_URL: &str = "https://opencode.ai/update";
 use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
 use rune_update::model::BuildChannel;
@@ -24,7 +30,19 @@ pub const TEAM_BUNDLE_ID: &str = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL"
     _ => "ai.opencode.desktop.dev",
 };
 
-const MAC_SIGNING_TEAM: &str = "5NZ4Q7NXJ4";
+/// Compile-time UMBA-owned release feed configuration. Missing values disable production
+/// auto-updates; there is deliberately no upstream or runtime-URL fallback.
+const UMBA_UPDATE_FEED_URL: Option<&str> = option_env!("UMBA_UPDATE_FEED_URL");
+/// Comma-separated 64-character hex Ed25519 public keys (32 bytes each). Every target and
+/// delta patch must carry a signature from one of these keys in production builds.
+const UMBA_UPDATE_ED25519_PUBLIC_KEYS: Option<&str> = option_env!("UMBA_UPDATE_ED25519_PUBLIC_KEYS");
+/// Apple Developer Team ID required for macOS update bundles in production builds.
+#[cfg(target_os = "macos")]
+const UMBA_UPDATE_MAC_TEAM_ID: Option<&str> = option_env!("UMBA_UPDATE_MAC_TEAM_ID");
+/// Pipe-separated Authenticode publisher CNs required for Windows update artifacts.
+#[cfg(windows)]
+const UMBA_UPDATE_WINDOWS_PUBLISHERS: Option<&str> = option_env!("UMBA_UPDATE_WINDOWS_PUBLISHERS");
+
 pub(crate) const LEGACY_ENV_PREFIX: &str = "OPENCODE_UPDATE";
 const HELPER_PREFIX: &str = "opencode-update-helper-";
 
@@ -62,18 +80,143 @@ pub(crate) fn env(name: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+fn trimmed_compile_time(raw: Option<&'static str>) -> Option<&'static str> {
+    raw.map(str::trim).filter(|value| !value.is_empty())
+}
+
+fn hex_digit(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn parse_ed25519_key(raw: &str) -> Option<[u8; 32]> {
+    if raw.len() != 64 {
+        return None;
+    }
+    let mut key = [0u8; 32];
+    for (index, pair) in raw.as_bytes().chunks_exact(2).enumerate() {
+        key[index] = (hex_digit(pair[0])? << 4) | hex_digit(pair[1])?;
+    }
+    Some(key)
+}
+
+/// Parses all compile-time Ed25519 keys or returns `None` when absent/malformed (fail closed).
+fn compiled_ed25519_keys() -> Option<Vec<[u8; 32]>> {
+    let raw = trimmed_compile_time(UMBA_UPDATE_ED25519_PUBLIC_KEYS)?;
+    let mut keys = Vec::new();
+    for segment in raw.split(',') {
+        let trimmed = segment.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        keys.push(parse_ed25519_key(trimmed)?);
+    }
+    (!keys.is_empty()).then_some(keys)
+}
+
+fn service_host(service_base: &str) -> Option<&str> {
+    let (_, rest) = service_base.split_once("://")?;
+    let without_qf = rest.split(['?', '#']).next().unwrap_or_default();
+    let authority = without_qf.split('/').next().unwrap_or_default();
+    let host_port = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    if let Some(after) = host_port.strip_prefix('[') {
+        after.split_once(']').map(|(host, _)| host)
+    } else {
+        Some(host_port.split(':').next().unwrap_or_default())
+    }
+}
+
+fn host_matches_suffix(host: &str, suffix: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    host == suffix || (host.len() > suffix.len() && host.ends_with(&format!(".{suffix}")))
+}
+
+/// True for upstream OpenCode/Anomaly update hosts that UMBA CODE must never contact.
+pub(crate) fn is_upstream_update_host(service_base: &str) -> bool {
+    service_host(service_base).is_some_and(|host| {
+        host_matches_suffix(host, "opencode.ai") || host_matches_suffix(host, "anoma.ly")
+    })
+}
+
+/// Explicit local development feed override (debug builds only). Unsigned loopback HTTP is
+/// permitted for local testing; any non-loopback debug feed requires compiled Ed25519 keys.
 pub(crate) fn debug_feed() -> Option<String> {
     if !cfg!(debug_assertions) {
         return None;
     }
     #[cfg(any(target_os = "macos", target_os = "linux"))]
-    {
-        env("OPENCODE_RUNE_UPDATE_FEED").or_else(|| env("OPENCODE_RUNE_RELEASE_URL"))
-    }
+    let raw = env("OPENCODE_RUNE_UPDATE_FEED").or_else(|| env("OPENCODE_RUNE_RELEASE_URL"));
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    {
-        env("OPENCODE_RUNE_UPDATE_FEED")
+    let raw = env("OPENCODE_RUNE_UPDATE_FEED");
+    let url = raw?;
+    if !allowed_update_url(&url) || is_upstream_update_host(&url) {
+        opencode_kernel::diag_eprintln!("updater: ignoring disallowed debug update feed");
+        return None;
     }
+    if compiled_ed25519_keys().is_none() && !is_loopback_http(&url) {
+        opencode_kernel::diag_eprintln!(
+            "updater: ignoring unsigned non-loopback debug update feed"
+        );
+        return None;
+    }
+    Some(url.trim_end_matches('/').to_owned())
+}
+
+#[cfg(target_os = "macos")]
+fn production_mac_team() -> Option<MacTeamPolicy> {
+    trimmed_compile_time(UMBA_UPDATE_MAC_TEAM_ID)
+        .filter(|team| !team.chars().any(char::is_whitespace))
+        .map(|team| MacTeamPolicy::TeamId(team.to_owned()))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn production_mac_team() -> Option<MacTeamPolicy> {
+    Some(MacTeamPolicy::Disabled)
+}
+
+#[cfg(windows)]
+fn production_windows_publisher() -> Option<WindowsPublisherPolicy> {
+    let publishers: Vec<String> = trimmed_compile_time(UMBA_UPDATE_WINDOWS_PUBLISHERS)?
+        .split('|')
+        .map(str::trim)
+        .filter(|publisher| !publisher.is_empty())
+        .map(str::to_owned)
+        .collect();
+    (!publishers.is_empty()).then_some(WindowsPublisherPolicy::AnyOf(publishers))
+}
+
+#[cfg(not(windows))]
+fn production_windows_publisher() -> Option<WindowsPublisherPolicy> {
+    Some(WindowsPublisherPolicy::Disabled)
+}
+
+struct ProductionFeed {
+    service_url: String,
+    ed25519_public_keys: Vec<[u8; 32]>,
+    mac_team: MacTeamPolicy,
+    windows_publisher: WindowsPublisherPolicy,
+}
+
+/// Resolves the compile-time UMBA signed feed. Fails closed unless the URL, Ed25519 keys, and
+/// per-OS signing identity are all valid; never falls back to an upstream endpoint.
+fn production_feed() -> Option<ProductionFeed> {
+    let service_url = trimmed_compile_time(UMBA_UPDATE_FEED_URL)?;
+    if !allowed_update_url(service_url) || is_upstream_update_host(service_url) {
+        return None;
+    }
+    let ed25519_public_keys = compiled_ed25519_keys()?;
+    Some(ProductionFeed {
+        service_url: service_url.trim_end_matches('/').to_owned(),
+        ed25519_public_keys,
+        mac_team: production_mac_team()?,
+        windows_publisher: production_windows_publisher()?,
+    })
 }
 
 #[cfg(target_os = "macos")]
@@ -163,8 +306,15 @@ pub(crate) fn is_nix_install() -> bool {
     }
 }
 
-pub(crate) fn active_service_url() -> String {
-    debug_feed().unwrap_or_else(|| DEFAULT_SERVICE_URL.to_owned())
+/// Active signed feed URL, if any. Debug builds may override with an explicit local test feed;
+/// production builds only use the compiled, signed UMBA feed and otherwise stay disabled.
+pub(crate) fn active_service_url() -> Option<String> {
+    debug_feed().or_else(|| production_feed().map(|feed| feed.service_url))
+}
+
+/// True when this build has a validated update feed configured. Missing feed disables the updater.
+pub(crate) fn updater_configured() -> bool {
+    active_service_url().is_some()
 }
 
 fn is_unified_service(service_base: &str) -> bool {
@@ -172,20 +322,12 @@ fn is_unified_service(service_base: &str) -> bool {
         return false;
     };
     let without_qf = rest.split(['?', '#']).next().unwrap_or_default();
-    let (authority, path) = match without_qf.find('/') {
-        Some(idx) => (&without_qf[..idx], &without_qf[idx..]),
-        None => (without_qf, ""),
+    let path = match without_qf.find('/') {
+        Some(idx) => &without_qf[idx..],
+        None => "",
     };
-    let host = authority
-        .strip_prefix('[')
-        .and_then(|s| s.split_once(']').map(|(h, _)| h))
-        .unwrap_or_else(|| authority.split(':').next().unwrap_or_default());
-    let is_opencode_host = host.eq_ignore_ascii_case("opencode.ai")
-        || (host.len() > ".opencode.ai".len()
-            && host.as_bytes()[host.len() - ".opencode.ai".len()..]
-                .eq_ignore_ascii_case(b".opencode.ai"));
     let trimmed_path = path.trim_end_matches('/');
-    is_opencode_host || trimmed_path.ends_with("/update") || trimmed_path.ends_with("/api")
+    trimmed_path.ends_with("/update") || trimmed_path.ends_with("/api")
 }
 
 fn effective_build_channel() -> &'static str {
@@ -255,15 +397,24 @@ fn bundle_id_for_os() -> String {
 
 /// Builds OpenCode's `rune_update::config::UpdaterConfig`.
 pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
-    let service = active_service_url();
+    let debug_override = debug_feed();
+    let production = if debug_override.is_none() {
+        production_feed()
+    } else {
+        None
+    };
+    let service = debug_override
+        .clone()
+        .or_else(|| production.as_ref().map(|feed| feed.service_url.clone()))
+        .unwrap_or_default();
+    let configured = !service.is_empty();
     let build_ch = BuildChannel::parse(crate::build_channel());
     let feed_ch = feed_channel_for(&service, effective_build_channel());
     let version = crate::build_version();
     let user_agent = format!(
-        "opencode/{}/{version}/desktop",
+        "umba-code/{}/{version}/desktop",
         wire_channel_for(&service, &feed_ch)
     );
-    let loopback_debug = cfg!(debug_assertions) && is_loopback_http(&service);
 
     let mut cfg = RuneUpdaterConfig::new(crate::build_info().product_name, version)
         .with_channels(build_ch, feed_ch)
@@ -276,9 +427,10 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
     cfg.bundle_id = bundle_id_for_os();
     cfg.initial_delay = initial_delay();
     cfg.check_interval = DEFAULT_CHECK_INTERVAL;
-    cfg.auto_check = crate::auto_check_enabled();
-    cfg.auto_install_on_ready = env("OPENCODE_RUNE_AUTO_INSTALL_ON_READY").as_deref() == Some("1");
-    cfg.install_on_quit = crate::install_on_quit_enabled();
+    cfg.auto_check = configured && crate::auto_check_enabled();
+    cfg.auto_install_on_ready = configured
+        && env("OPENCODE_RUNE_AUTO_INSTALL_ON_READY").as_deref() == Some("1");
+    cfg.install_on_quit = configured && crate::install_on_quit_enabled();
     cfg.updates_dir = crate::updates_dir();
     cfg.gui_exe_names = GUI_EXE_NAMES.iter().map(|s| (*s).to_owned()).collect();
     cfg.excluded_sibling_binaries = EXCLUDED_SIBLING_BINARIES
@@ -299,51 +451,43 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         cfg.extra_warm_binaries = vec![format!("share/{}/opencode-cli", linux_package_name())];
     }
 
-    let mac_team = {
-        #[cfg(target_os = "macos")]
-        {
-            if loopback_debug && debug_skip_gatekeeper() {
-                MacTeamPolicy::Disabled
+    let trust = if let Some(feed) = production {
+        // Production/compiled UMBA feed: signatures, anti-downgrade sequence, and OS signing
+        // identities are mandatory. `production_feed()` already rejected missing/malformed values.
+        TrustPolicy {
+            ed25519_public_keys: feed.ed25519_public_keys,
+            signature_mode: SignatureMode::Required,
+            enforce_monotonic_sequence: true,
+            mac_team: feed.mac_team,
+            windows_publisher: feed.windows_publisher,
+        }
+    } else if debug_override.is_some() {
+        // Debug-only feed. Loopback HTTP needs no OS signing identity; when compiled keys exist
+        // signatures and monotonic sequences are still strictly enforced.
+        let keys = compiled_ed25519_keys().unwrap_or_default();
+        let signed = !keys.is_empty();
+        TrustPolicy {
+            ed25519_public_keys: keys,
+            signature_mode: if signed {
+                SignatureMode::Required
             } else {
-                MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
-            }
+                SignatureMode::Disabled
+            },
+            enforce_monotonic_sequence: signed,
+            mac_team: MacTeamPolicy::Disabled,
+            windows_publisher: WindowsPublisherPolicy::Disabled,
         }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = loopback_debug;
-            MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
-        }
-    };
-
-    let windows_publisher = {
-        #[cfg(windows)]
-        {
-            if loopback_debug {
-                WindowsPublisherPolicy::Disabled
-            } else {
-                WindowsPublisherPolicy::AnyOf(
-                    crate::windows::ACCEPTED_PUBLISHERS
-                        .iter()
-                        .map(|s| (*s).to_owned())
-                        .collect(),
-                )
-            }
-        }
-        #[cfg(not(windows))]
-        {
-            WindowsPublisherPolicy::AnyOf(vec![crate::windows::EXPECTED_PUBLISHER.to_owned()])
+    } else {
+        // No validated feed: auto-updates are disabled and every trust check fails closed.
+        TrustPolicy {
+            ed25519_public_keys: Vec::new(),
+            signature_mode: SignatureMode::Disabled,
+            enforce_monotonic_sequence: false,
+            mac_team: MacTeamPolicy::Disabled,
+            windows_publisher: WindowsPublisherPolicy::Disabled,
         }
     };
-
-    // Keep Ed25519 verification disabled until Anomaly embeds a real verifying public key so
-    // enabling manifest signing server-side never bricks installed clients.
-    cfg.trust = TrustPolicy {
-        ed25519_public_keys: Vec::new(),
-        signature_mode: SignatureMode::Disabled,
-        enforce_monotonic_sequence: false,
-        mac_team,
-        windows_publisher,
-    };
+    cfg.trust = trust;
     cfg
 }
 

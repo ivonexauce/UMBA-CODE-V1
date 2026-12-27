@@ -225,7 +225,7 @@ fn home_on(width: u16, config: Value, mut routes: Vec<MemoryRoute>) -> (Harness,
 #[test]
 fn a_claim_reads_its_width_the_theme_and_the_keymap() {
     let (h, _memory, _root) = home(100, json!({}));
-    let screen = h.wait_for("p0b w100 opencode [] ctrl+p,ctrl+shift+p,super+k true  0 d: x:-");
+    let screen = h.wait_for("p0b w100 umba [] ctrl+p,ctrl+shift+p,super+k true  0 d: x:-");
     let row = screen.lines().position(|line| line.contains("p0b w100")).unwrap();
     let column = screen.lines().nth(row).unwrap().find("p0b").unwrap();
     let link = opencode_tui::features::links::link_at(h.app.app(), column as u16, row as u16);
@@ -349,7 +349,7 @@ fn close_takes_the_tab_id_and_move_a_child() {
 #[test]
 fn a_plugin_selects_a_theme_it_knows() {
     let (h, _memory, _root) = home(120, json!({}));
-    h.wait_for("p0b w120 opencode");
+    h.wait_for("p0b w120 umba");
     h.tui.keymap.dispatch("p0b.theme", Some("nord"));
     h.wait_for("p0b theme true");
     h.wait_for("p0b w120 nord");
@@ -361,11 +361,11 @@ fn a_plugin_selects_a_theme_it_knows() {
 #[test]
 fn a_plugin_installs_a_theme() {
     let (h, _memory, root) = home(140, json!({}));
-    h.wait_for("p0b w140 opencode");
+    h.wait_for("p0b w140 umba");
     h.tui.keymap.dispatch("p0b.install", Some("../p0b-theme"));
     h.tui.keymap.dispatch("p0b.install", Some("p0b-theme"));
     h.wait_for(" i:true");
-    assert_eq!(h.tui.theme.borrow().selected(), "opencode");
+    assert_eq!(h.tui.theme.borrow().selected(), "umba");
     // Listed at once and written after, on the themes' worker in the order asked: by then a write of the refused
     // name, asked first, would be on disk too.
     let written = || walk(root.path()).into_iter().filter(|path| path.ends_with("p0b-theme.json")).collect::<Vec<_>>();
@@ -378,13 +378,13 @@ fn a_plugin_installs_a_theme() {
 #[test]
 fn installs_land_in_order_and_select_at_once() {
     let (h, _memory, _root) = home(140, json!({}));
-    h.wait_for("p0b w140 opencode");
+    h.wait_for("p0b w140 umba");
     h.tui.keymap.dispatch("p0b.script", Some("install p0b-new;theme p0b-new;installbad p0b-bad;theme p0b-bad"));
     h.wait_for("p0b script1 -,true,-,false");
     h.wait_for("p0b w140 p0b-new");
     assert_eq!(h.tui.theme.borrow().selected(), "p0b-new");
     let (h, _memory, root) = home(140, json!({}));
-    h.wait_for("p0b w140 opencode");
+    h.wait_for("p0b w140 umba");
     let install = |name: &str, theme: Value| opencode_plugin::Host::install_theme(&*h.tui, name, theme);
     install("p0b-x", json!({ "theme": { "n": 1 } }));
     install("p0b-x", json!({ "theme": { "n": 2 } }));

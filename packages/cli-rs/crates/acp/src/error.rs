@@ -189,7 +189,7 @@ impl Failure {
                 )
             }
             Self::ServerUnavailable => {
-                RpcError::internal_error(json!({ "errorName": "ServerUnavailable" }), "OpenCode server is unavailable")
+                RpcError::internal_error(json!({ "errorName": "ServerUnavailable" }), "UMBA CODE server is unavailable")
             }
             Self::CatalogNotReady(reason) => Self::ServiceFailure {
                 safe_message: not_ready_message(*reason).to_owned(),

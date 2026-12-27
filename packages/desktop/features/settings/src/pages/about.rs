@@ -1,7 +1,7 @@
 //! Settings › About (`settings/about/about.tsx`): the version (pressing it copies it), the
 //! licence, the wordmark, the credits with the count of other contributors, where it was first
 //! published and illustrated, the site, the trademark, the typefaces, the third-party notices,
-//! the tagline, the MIT and globe marks and the copyright over Anomaly's brush mark, centred in
+//! the tagline, the MIT and globe marks and the copyright over the UMBA mark, centred in
 //! a 560 pt column.
 
 pub mod notices;
@@ -12,6 +12,7 @@ use opencode_i18n::t;
 use rune::{Cursor, El, Icon, Link, LinkPaint, TextStyle, Tx, col, el, icon, row, text};
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
+use opencode_ui::wordmark::{GLYPH_NAMES, GLYPH_RECTS, SLOT_X, TARGET};
 
 pub use self::notices::{NoticesState, close as close_notices, dialog as notices_dialog};
 use crate::host::SettingsHost;
@@ -22,17 +23,18 @@ const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 /// `FALLBACK_OTHER_CONTRIBUTORS`, until GitHub answers.
 pub const FALLBACK_OTHERS: u32 = 935;
 
-/// The 16 credited writers on Settings › About (hosts subtract `WRITERS_COUNT` from total contributors).
+/// The credited writers on Settings › About (hosts subtract `WRITERS_COUNT` from total contributors).
 pub const WRITERS_COUNT: u32 = WRITERS.len() as u32;
 
 const WRITERS: [&str; 16] = [
-    "thdxr", "adamdotdev", "rekram1-node", "kitlangton", "iamdavidhill", "jayair", "fwang", "brendonovich", "nexxeln", "hona", "kommander", "jlongster", "vimtor", "r44vcorp", "simonklee", "arvsrn",
+    "thdxr", "adamdotdev", "rekram1-node", "kitlangton", "iamdavidhill", "jayair", "fwang",
+    "brendonovich", "nexxeln", "hona", "kommander", "jlongster", "vimtor", "r44vcorp", "simonklee", "arvsrn",
 ];
 const ILLUSTRATORS: [&str; 4] = ["usrnk1", "ludvigrask_", "arvsrn", "iamdavidhill"];
 
 static LEGAL: Icon = Icon { name: "about-legal", view: 91.0, body: include_str!("../../assets/legal.svg.body") };
 #[cfg(not(target_arch = "wasm32"))]
-static BRUSH: Icon = Icon { name: "about-anomaly-brush", view: 110.0, body: include_str!("../../assets/anomaly-brush.svg.body") };
+static BRUSH: Icon = Icon { name: "about-umba-brush", view: 512.0, body: include_str!("../../assets/anomaly-brush.svg.body") };
 
 fn copy_version(host: &mut dyn SettingsHost, value: &str, tx: &mut Tx) {
     tx.copy(value.to_owned());
@@ -99,7 +101,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         .dir(rune::Direction::Ltr)
         .font(BODY)
         .color(p.faint)
-        .link(Link::new(0..site_words.len(), "https://opencode.ai").role("link").label(site_words).hover(link_hover))
+        .link(Link::new(0..site_words.len(), "https://github.com/anomalyco/opencode").role("link").label(site_words).hover(link_hover))
         .on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx));
     let notices_words = t!("settings.about.notices.title");
     let notices = text(notices_words)
@@ -131,9 +133,9 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     let wordmark = wordmark(&s.settings_pages().wordmark.letters, 178.0 / 234.0, stem, weak).key("settings-about-wordmark");
     let clipped = |key: &str, glyph: rune::IconSource, w: f32, h: f32| el().key(key.to_owned()).size(w, h).clip_soft(0.0).child(icon(glyph, w));
     #[cfg(not(target_arch = "wasm32"))]
-    let brush = Some(clipped("settings-about-anomaly-brush", (&BRUSH).into(), 126.72, 48.384));
+    let brush = Some(clipped("settings-about-umba-brush", (&BRUSH).into(), 64.0, 64.0));
     #[cfg(target_arch = "wasm32")]
-    let brush = brush_web::icon_for(s.waker()).map(|ic| clipped("settings-about-anomaly-brush", ic.into(), 126.72, 48.384));
+    let brush = brush_web::icon_for(s.waker()).map(|ic| clipped("settings-about-umba-brush", ic.into(), 64.0, 64.0));
     let content = col()
         .key("settings-about-content")
         .w_full()
@@ -188,21 +190,9 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     col().key("settings-about").w_full().px(24.0).items_center().child(content)
 }
 
-/// The wordmark's letters, as `AnimatedWordmark` spells it: o p e n c o d e.
-const TARGET: [u8; 8] = [0, 1, 2, 3, 4, 0, 5, 2];
-/// The letters a scramble draws from: o, p, e, n, c, d.
-const CHOICES: u8 = 6;
-/// Each letter's rects in its 24 by 42 cell (`settings-about-letter-*`), `true` for its shadow.
-type LetterRect = (f32, f32, f32, f32, bool);
-
-const LETTERS: [&[LetterRect]; 6] = [
-    &[(0., 6., 24., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true)],
-    &[(0., 6., 24., 6., false), (0., 12., 6., 30., false), (18., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true)],
-    &[(0., 6., 24., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 12., false), (6., 18., 12., 6., false), (6., 30., 18., 6., false), (6., 24., 18., 6., true)],
-    &[(0., 6., 18., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 24., false), (6., 18., 12., 18., true)],
-    &[(0., 6., 24., 6., false), (0., 12., 6., 18., false), (0., 30., 24., 6., false), (6., 18., 18., 12., true)],
-    &[(0., 6., 18., 6., false), (18., 0., 6., 36., false), (0., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true)],
-];
+/// The letters a scramble draws from: U, M, B, A, (space), C, O, D, E (`GLYPH_NAMES`).
+/// `TARGET` (`opencode_ui::wordmark::TARGET`) is the settled glyph-index spelling: U M B A   C O D E.
+const CHOICES: u8 = 9;
 /// A scramble's step (`tick * 75` ms).
 const TICK: f64 = 0.075;
 
@@ -255,10 +245,9 @@ impl Wordmark {
         self.step(Event::Active(active), |_| 0.0);
     }
 
-    /// Formats the current 8 letters as a string (for diagnostic traces).
+    /// Formats the current letters as a string (for diagnostic traces).
     pub fn letters_string(&self) -> String {
-        const NAMES: [char; 6] = ['o', 'p', 'e', 'n', 'c', 'd'];
-        self.letters.iter().map(|&l| NAMES[usize::from(l) % NAMES.len()]).collect()
+        self.letters.iter().map(|&l| GLYPH_NAMES[usize::from(l) % GLYPH_NAMES.len()]).collect()
     }
 
     fn step(&mut self, event: Event, mut next_unit: impl FnMut(u64) -> f64) -> Effects {
@@ -391,12 +380,14 @@ mod brush_web {
     const URL: &str = "assets/anomaly-brush.svg.body";
     /// Leaves room for the `<svg viewBox="0 0 110 110">...</svg>` wrapper within `LIMITS.max_svg_bytes`.
     const MAX_BYTES: u64 = (256 * 1024 - 64) as u64;
-    /// Restricted sanitizer limits sized for `anomaly-brush.svg.body` (~92.5 KiB, 5 paths, max 2,411 cmds).
+    /// Restricted sanitizer limits sized for `anomaly-brush.svg.body` (166 KiB UMBA mark, 238 shapes).
     const LIMITS: SvgLimits = SvgLimits {
         max_svg_bytes: 256 * 1024,
         max_output_bytes: 256 * 1024,
         max_path_bytes: 64 * 1024,
         max_path_commands: 4096,
+        max_elements: 256,
+        max_shapes: 256,
         ..SvgLimits::DEFAULT_ICON
     };
 
@@ -488,7 +479,7 @@ mod brush_web {
                     if trimmed.is_empty() {
                         return None;
                     }
-                    let wrapped = ["<svg viewBox=\"0 0 110 110\">", trimmed, "</svg>"].concat();
+                    let wrapped = ["<svg viewBox=\"0 0 512 512\">", trimmed, "</svg>"].concat();
                     OwnedIcon::from_restricted_svg_with_limits("about-anomaly-brush", &wrapped, &LIMITS).ok()
                 });
             let event = match fetched {
@@ -519,10 +510,10 @@ mod brush_web {
 fn wordmark(letters: &[u8; 8], k: f32, stem: rune::Color, weak: rune::Color) -> El {
     let mut logo = el().size((234.0 * k).round(), (42.0 * k).round()).dir(rune::Direction::Ltr).pixel_snap(false);
     for (i, &letter) in letters.iter().enumerate() {
-        for &(x, y, w, h, shadow) in LETTERS[usize::from(letter) % LETTERS.len()] {
+        for (x, y, w, h, shadow) in GLYPH_RECTS[usize::from(letter)] {
             logo = logo.child(
                 el().key(format!("l{i}-{x}-{y}-{w}-{h}"))
-                    .absolute((x + i as f32 * 30.0) * k, y * k)
+                    .absolute((SLOT_X[i] + x) * k, y * k)
                     .size(w * k, h * k)
                     .fill(if shadow { weak } else { stem }),
             );

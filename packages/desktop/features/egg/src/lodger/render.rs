@@ -100,7 +100,7 @@ impl Lodger {
             d.pin_at = Affine::translate(c.pin_x, c.pin_y).then(Affine::rotate_about(c.pin_rot, 0.0, 0.0)).then(Affine::scale(c.pin_scale, c.pin_scale));
         }
         for (i, p) in self.poses.iter().enumerate() {
-            let cx = LETTER_CX[i];
+            let cx = LETTER_CX[i] as f64;
             d.letters[i] = (p.opacity, Affine::translate(cx + p.x, GROUND + p.y).then(Affine::scale(p.sx, p.sy)).then(Affine::translate(-cx, -GROUND)));
         }
     }

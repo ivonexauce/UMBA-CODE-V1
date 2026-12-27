@@ -1,0 +1,43 @@
+# UMBA CODE website — Hostinger (Apache/LiteSpeed) static hosting rules.
+# Generated into dist/.htaccess by script/prerender.ts. Do not edit dist/.htaccess by hand.
+#
+# This file is for STATIC hosting of the prerendered build. If you deploy the
+# optional Node server (server.mjs), it sets equivalent headers itself.
+
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType image/webp .webp
+  AddType image/svg+xml .svg
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "__CSP__"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+
+  <FilesMatch "csp-hashes\.json$">
+    Header always set Cache-Control "no-store"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_authz_core.c>
+  # Build metadata for the Node server; not needed by browsers.
+  <Files "csp-hashes.json">
+    Require all denied
+  </Files>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/javascript application/javascript application/json application/xml image/svg+xml application/manifest+json
+</IfModule>

@@ -1,39 +1,90 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from "node:crypto"
-import { config, logError } from "./config"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto"
+import { join } from "node:path"
+import { config, isValidEncryptionKey } from "./config"
 
 const ALGORITHM = "aes-256-gcm"
 const SALT_LENGTH = 16
 const IV_LENGTH = 12
 const TAG_LENGTH = 16
 const KEY_LENGTH = 32
-const DERIVATION_CONTEXT = "umba-provider-v1"
+const KEY_FILENAME = ".encryption-key"
+
+let cachedKey: Buffer | null = null
+
+function decodeKey(raw: string): Buffer {
+  const key = Buffer.from(raw, "base64")
+  if (!isValidEncryptionKey(raw) || key.length !== KEY_LENGTH) {
+    throw new Error("Encryption key must be a base64-encoded 32-byte key")
+  }
+  return key
+}
 
 /**
- * Reads the gateway-level provider secret encryption key.
+ * Resolve the AES-256-GCM key used for provider settings, stored BackAI
+ * sessions, and authorization code copies.
  *
- * When `UMBA_PROVIDER_ENCRYPTION_KEY` is set it must be a base64-encoded 32-byte
- * key and is used directly. Otherwise a key is derived per random salt from the
- * data directory, which keeps settings opaque across restarts but is weaker than
- * an operator-provided key. Production deployments should set the env var.
+ * Production deployments must provide `UMBA_PROVIDER_ENCRYPTION_KEY`
+ * (validated at startup, so ciphertext never depends on a key stored beside
+ * the database). Development/test runs without the env var generate a random
+ * key file with mode 0600 inside the private data directory.
  */
-function secretKey(salt: Buffer): Buffer {
-  const raw = process.env.UMBA_PROVIDER_ENCRYPTION_KEY
-  if (raw) {
-    const key = Buffer.from(raw, "base64")
-    if (key.length === KEY_LENGTH) return key
-    logError("UMBA_PROVIDER_ENCRYPTION_KEY is not a base64-encoded 32-byte key; deriving a per-salt key instead")
+function encryptionKey(): Buffer {
+  if (cachedKey) return cachedKey
+  const configured = config.providerEncryptionKey
+  if (configured) {
+    if (!isValidEncryptionKey(configured)) {
+      throw new Error("UMBA_PROVIDER_ENCRYPTION_KEY is not a base64-encoded 32-byte key")
+    }
+    cachedKey = decodeKey(configured)
+    return cachedKey
   }
-  return scryptSync(salt, DERIVATION_CONTEXT, KEY_LENGTH)
+  if (config.isProduction) {
+    throw new Error("UMBA_PROVIDER_ENCRYPTION_KEY is required in production")
+  }
+  mkdirSync(config.dataDir, { recursive: true, mode: 0o700 })
+  const keyPath = join(config.dataDir, KEY_FILENAME)
+  if (existsSync(keyPath)) {
+    try {
+      chmodSync(keyPath, 0o600)
+    } catch {
+      // Best effort; the file may be on a filesystem without chmod.
+    }
+    cachedKey = decodeKey(readFileSync(keyPath, "utf8").trim())
+    return cachedKey
+  }
+  const generated = randomBytes(KEY_LENGTH).toString("base64")
+  try {
+    writeFileSync(keyPath, `${generated}\n`, { flag: "wx", mode: 0o600 })
+    cachedKey = decodeKey(generated)
+    return cachedKey
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "EEXIST") {
+      cachedKey = decodeKey(readFileSync(keyPath, "utf8").trim())
+      return cachedKey
+    }
+    throw error
+  }
+}
+
+/** Reset the cached key after tests change configuration. */
+export function resetEncryptionKeyCache(): void {
+  cachedKey = null
 }
 
 export interface SealedSecret {
   ciphertext: string // base64 of salt + iv + auth tag + ciphertext
 }
 
+/** Derive a per-record key from the master key and the record's random salt. */
+function recordKey(masterKey: Buffer, salt: Buffer): Buffer {
+  return Buffer.from(hkdfSync("sha256", masterKey, salt, "umba-gateway-secret-v1", KEY_LENGTH))
+}
+
 /** Encrypts a plaintext secret (for example a provider API key). */
 export function encryptSecret(plaintext: string): string {
   const salt = randomBytes(SALT_LENGTH)
-  const key = secretKey(salt)
+  const key = recordKey(encryptionKey(), salt)
   const iv = randomBytes(IV_LENGTH)
   const cipher = createCipheriv(ALGORITHM, key, iv)
   const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()])
@@ -52,7 +103,7 @@ export function decryptSecret(sealed: string): string {
   const iv = blob.subarray(SALT_LENGTH, SALT_LENGTH + IV_LENGTH)
   const tag = blob.subarray(SALT_LENGTH + IV_LENGTH, SALT_LENGTH + IV_LENGTH + TAG_LENGTH)
   const ciphertext = blob.subarray(SALT_LENGTH + IV_LENGTH + TAG_LENGTH)
-  const key = secretKey(salt)
+  const key = recordKey(encryptionKey(), salt)
   const decipher = createDecipheriv(ALGORITHM, key, iv)
   decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")

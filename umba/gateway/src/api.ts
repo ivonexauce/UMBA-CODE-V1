@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { rmSync } from "node:fs"
-import { entitlements, meKeys, type Identity } from "./backai"
+import { billingMeters, entitlements, meKeys, type Identity } from "./backai"
 import { config, logError, logInfo } from "./config"
 import {
   deleteWorkspaceProvider,
@@ -16,11 +16,13 @@ import {
   listWorkspaceProviders,
   nextWorkspaceSlot,
   projectSlugExists,
+  recordUsageEvent,
   type ProjectRow,
   type ProviderModel,
   type WorkspaceProviderRow,
   type WorkspaceRow,
   updateWorkspaceProvider,
+  usageSummary,
   validateProviderId,
   validateProviderModels,
   validateProviderPackage,
@@ -236,6 +238,51 @@ route("GET", "models", async ({ cookie }) => {
   return jsonResponse({ models, default: pickDefaultModel(models) })
 })
 
+// ─── usage accounting ────────────────────────────────────────────────────────
+
+route("GET", "usage", async ({ identity, cookie, url }) => {
+  const rawDays = Number(url.searchParams.get("days") ?? "30")
+  const days = Number.isFinite(rawDays) ? Math.min(Math.max(Math.trunc(rawDays), 1), 365) : 30
+  const since = Date.now() - days * 86_400_000
+  const gateway = usageSummary(identity.tenantId, since)
+  let billing: Record<string, unknown>
+  try {
+    const result = await billingMeters(cookie, identity.tenantId)
+    if (result.status === 200 && typeof result.body === "object" && result.body !== null) {
+      const body = result.body as { meters?: unknown; total_cost_usd?: unknown }
+      billing = {
+        available: true,
+        bucket: "month",
+        meters: Array.isArray(body.meters) ? body.meters : [],
+        totalCostUsd: typeof body.total_cost_usd === "number" ? body.total_cost_usd : 0,
+      }
+    } else if (result.status === 503 || result.status === 404 || result.status === 400) {
+      billing = {
+        available: false,
+        reason: "Billing or usage meters are not configured on the BackAI runtime",
+        upstreamStatus: result.status,
+      }
+    } else {
+      billing = {
+        available: false,
+        reason: "BackAI rejected the usage meter lookup",
+        upstreamStatus: result.status,
+      }
+    }
+  } catch {
+    billing = { available: false, reason: "The BackAI runtime is unavailable" }
+  }
+  return jsonResponse({
+    tenantId: identity.tenantId,
+    periodDays: days,
+    from: new Date(since).toISOString(),
+    // Gateway-observed request/prompt activity is separate from provider
+    // token/cost meters owned by BackAI billing.
+    gateway: { usage: gateway },
+    billing,
+  })
+})
+
 // ─── API keys (BackAI-owned) ─────────────────────────────────────────────────
 
 route("GET", "keys", async ({ cookie }) => {
@@ -424,6 +471,9 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions", async ({ req, ident
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   })
+  if (response.ok) {
+    recordUsageEvent({ tenantId: identity.tenantId, workspaceId: workspace.id, kind: "sessions_created", quantity: 1 })
+  }
   return relayJson(response)
 })
 
@@ -497,6 +547,15 @@ route("POST", "workspaces/:ws/projects/:projectId/sessions/:sid/prompt", async (
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   })
+  if (response.ok) {
+    recordUsageEvent({ tenantId: identity.tenantId, workspaceId: workspace.id, kind: "prompts", quantity: 1 })
+    recordUsageEvent({
+      tenantId: identity.tenantId,
+      workspaceId: workspace.id,
+      kind: "prompt_chars",
+      quantity: text.length,
+    })
+  }
   return relayJson(response)
 })
 
@@ -586,17 +645,41 @@ route("GET", "workspaces/:ws/projects/:projectId/sessions/:sid/diff", async ({ i
 
 // ─── provider management (workspace-scoped) ──────────────────────────────────
 
+function isSecretSettingKey(key: string): boolean {
+  const lower = key.toLowerCase()
+  return lower.includes("key") || lower.includes("secret") || lower.includes("token") || lower.includes("password")
+}
+
+function maskSecretValue(value: string): string {
+  return value.length > 0 ? `***${value.slice(-4)}` : ""
+}
+
 function maskSettings(settings: Record<string, unknown>): Record<string, unknown> {
   const masked: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(settings)) {
-    const lower = key.toLowerCase()
-    if (lower.includes("key") || lower.includes("secret") || lower.includes("token") || lower.includes("password")) {
-      masked[key] = typeof value === "string" && value.length > 0 ? `***${value.slice(-4)}` : ""
+    if (isSecretSettingKey(key)) {
+      masked[key] = typeof value === "string" ? maskSecretValue(value) : ""
     } else {
       masked[key] = value
     }
   }
   return masked
+}
+
+/** Keep the stored secret when the client echoes back the masked placeholder. */
+function preserveMaskedSecrets(
+  incoming: Record<string, unknown>,
+  existing: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...incoming }
+  for (const [key, value] of Object.entries(incoming)) {
+    if (!isSecretSettingKey(key) || typeof value !== "string") continue
+    const previous = existing[key]
+    if (typeof previous === "string" && value.startsWith("***") && maskSecretValue(previous) === value) {
+      merged[key] = previous
+    }
+  }
+  return merged
 }
 
 function publicProvider(provider: WorkspaceProviderRow) {
@@ -673,7 +756,9 @@ route("PATCH", "workspaces/:ws/providers/:providerId", async ({ req, identity, p
     if (typeof body.settings !== "object" || body.settings === null || Array.isArray(body.settings)) {
       throw new HttpError(400, "VALIDATION_FAILED", "settings must be an object")
     }
-    patch.settings = validateProviderSettings(body.settings as Record<string, unknown>)
+    patch.settings = validateProviderSettings(
+      preserveMaskedSecrets(body.settings as Record<string, unknown>, existing.settings),
+    )
   }
   if (body.models !== undefined) patch.models = validateProviderModels(body.models)
   if (body.is_active !== undefined) {
@@ -812,7 +897,16 @@ export async function handleUmbaApi(
   url: URL,
   identity: Identity,
   cookie: string,
+  auth: "bearer" | "cookie",
 ): Promise<Response> {
+  // Cookie-authenticated mutations need an explicit same-origin header; bearer clients are not
+  // ambient browser credentials and are not subject to CSRF.
+  if (auth === "cookie" && req.method !== "GET" && req.method !== "HEAD") {
+    const origin = req.headers.get("origin")
+    if (origin !== config.publicUrl) {
+      return errorResponse(403, "ORIGIN_NOT_ALLOWED", "Request origin is not allowed")
+    }
+  }
   const rest = url.pathname.split("/").filter(Boolean).slice(2)
   const match = matchRoute(req.method, rest)
   if (!match) {

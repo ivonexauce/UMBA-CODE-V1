@@ -54,6 +54,11 @@ export const Info = Schema.Struct({
           hidden: false,
           permissions: [
             { action: "*", resource: "*", effect: "allow" },
+            // Shell execution and access outside the workspace require explicit user approval by default.
+            // Agents that intentionally run unattended (such as the read-only explore agent) override these
+            // later in the ordered ruleset.
+            { action: "shell", resource: "*", effect: "ask" },
+            { action: "external_directory", resource: "*", effect: "ask" },
             { action: "read", resource: "*.env", effect: "ask" },
             { action: "read", resource: "*.env.*", effect: "ask" },
             { action: "read", resource: "*.env.example", effect: "allow" },

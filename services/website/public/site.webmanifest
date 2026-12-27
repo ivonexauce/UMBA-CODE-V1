@@ -1,0 +1,24 @@
+{
+  "name": "UMBA CODE",
+  "short_name": "UMBA CODE",
+  "description": "UMBA CODE brings AI-powered development, intelligent agents and modern developer tools into one unified workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#14243a",
+  "icons": [
+    {
+      "src": "/assets/brand/mark-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/brand/mark-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

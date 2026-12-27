@@ -1,0 +1,720 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   Download Centre, Free AI, Pricing, UMBA Account and informational pages
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* ── Download Centre ─────────────────────────────────────────────────────── */
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+  margin: 1.4rem 0;
+}
+
+.platform-card {
+  padding: 1.1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.platform-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.3rem;
+}
+
+.platform-card h2 {
+  margin: 0;
+  font-size: 1.22rem;
+}
+
+.platform-formats {
+  margin: 0 0 0.4rem;
+  color: var(--gold-deep);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.platform-card > p:not(.platform-formats):not(.detected-note) {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.detected-note {
+  margin: 0.55rem 0 0;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+@media (min-width: 760px) {
+  .platform-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.download-live-panel {
+  margin-top: 1.25rem;
+}
+
+.release-selector-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+.release-selector-row label {
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.release-selector-row select {
+  flex: 1 1 260px;
+  width: auto;
+  max-width: 520px;
+}
+
+.release-details {
+  min-width: 0;
+}
+
+.release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.release-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.release-title-row h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.release-meta {
+  margin: 0.35rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.9rem 0;
+}
+
+.asset-table {
+  min-width: 760px;
+}
+
+.asset-name {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.asset-sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.asset-action {
+  white-space: nowrap;
+}
+
+.release-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+  margin: 1rem 0;
+}
+
+.release-grid .panel {
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+.release-grid .panel h3 {
+  font-size: 0.95rem;
+  margin-bottom: 0.55rem;
+}
+
+@media (min-width: 840px) {
+  .release-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.release-notes {
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+.release-notes-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.62;
+}
+
+.asset-mini-list {
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.asset-mini-list li {
+  margin: 0.25rem 0;
+  font-size: 0.84rem;
+}
+
+.asset-mini-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.requirements-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (min-width: 780px) {
+  .requirements-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Free AI & BYOK ──────────────────────────────────────────────────────── */
+
+.layer-grid,
+.option-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.95rem;
+  margin-top: 1.2rem;
+}
+
+.layer-card,
+.option-card {
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.layer-card {
+  border-top: 3px solid var(--gold);
+}
+
+.layer-card h2 {
+  margin: 0.65rem 0 0.15rem;
+  font-size: 1.24rem;
+}
+
+.layer-owner {
+  margin: 0 0 0.6rem;
+  color: var(--gold-deep);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.layer-card > p:not(.layer-owner):not(.layer-note) {
+  color: var(--text-muted);
+  font-size: 0.89rem;
+}
+
+.layer-note {
+  margin: 0.75rem 0 0;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--border);
+  color: var(--ink);
+  font-size: 0.83rem;
+  font-weight: 650;
+}
+
+@media (min-width: 860px) {
+  .layer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.option-head h3 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.option-card > p {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.option-card .check-list li {
+  font-size: 0.83rem;
+}
+
+.option-card .text-link {
+  margin-top: 0.7rem;
+}
+
+@media (min-width: 700px) {
+  .option-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1040px) {
+  .option-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.code-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.2rem;
+  align-items: center;
+  margin: 1.5rem 0;
+}
+
+.code-split > * {
+  min-width: 0;
+}
+
+.code-split h3 {
+  font-size: 1.12rem;
+}
+
+.code-split p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+@media (min-width: 900px) {
+  .code-split {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 2rem;
+  }
+}
+
+/* ── Pricing ─────────────────────────────────────────────────────────────── */
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.price-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.price-card > .badge {
+  align-self: flex-start;
+}
+
+.price-value {
+  margin: 0.55rem 0 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+}
+
+.price-suffix {
+  margin: 0 0 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.price-card .check-list {
+  margin-bottom: 1rem;
+}
+
+.price-card .btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+@media (min-width: 880px) {
+  .pricing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pricing-table {
+  min-width: 700px;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.faq-item {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  padding: 0 1rem;
+}
+
+.faq-item summary {
+  padding: 0.8rem 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.faq-item p {
+  margin: 0 0 0.9rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.62;
+}
+
+/* ── UMBA Account ────────────────────────────────────────────────────────── */
+
+.account-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.account-main,
+.account-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.account-main > .state-panel,
+.account-main > .panel,
+.account-aside > .panel,
+.account-aside > .callout {
+  margin: 0;
+}
+
+@media (min-width: 960px) {
+  .account-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+    gap: clamp(1.75rem, 4vw, 3rem);
+  }
+}
+
+.auth-panel {
+  max-width: 560px;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  padding: 0.25rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.auth-tab {
+  flex: 1 1 0;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.auth-tab:hover {
+  color: var(--ink);
+}
+
+.auth-tab.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-intro {
+  margin-bottom: 1rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.auth-panel .field > label {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+.account-card {
+  width: 100%;
+}
+
+.account-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 1.1rem;
+}
+
+.account-card-head .eyebrow {
+  margin-bottom: 0.15rem;
+}
+
+.account-card-head h2 {
+  margin-bottom: 0.1rem;
+  font-size: 1.4rem;
+}
+
+.account-email {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--gold-bg);
+  color: var(--gold-deep);
+}
+
+.detail-list {
+  margin: 0.5rem 0 0;
+}
+
+.detail-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.detail-list > div:last-child {
+  border-bottom: 0;
+}
+
+.detail-list dt {
+  color: var(--text-muted);
+  font-size: 0.79rem;
+  font-weight: 600;
+}
+
+.detail-list dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 550;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.evidence-card {
+  margin: 0;
+}
+
+.evidence-card .shot-frame {
+  margin-bottom: 0.6rem;
+}
+
+.evidence-card figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.82rem;
+}
+
+.evidence-card figcaption span {
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* ── About & legal pages ─────────────────────────────────────────────────── */
+
+.about-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 860px) {
+  .about-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.about-cards {
+  margin-top: 1rem;
+}
+
+.contact-panel {
+  margin-top: 1.4rem;
+  scroll-margin-top: 92px;
+}
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.contact-grid h3 {
+  font-size: 1rem;
+}
+
+.contact-grid p {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+@media (min-width: 760px) {
+  .contact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.legal-layout {
+  max-width: 860px;
+}
+
+.legal-prose > .callout:first-child {
+  margin-top: 0;
+}
+
+.legal-prose h2 {
+  margin-top: 2.2rem;
+}
+
+.license-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.6rem;
+}
+
+.license-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.license-row h2 {
+  margin: 0 0 0.2rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.license-row p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.license-row .badge {
+  flex: 0 0 auto;
+}
+
+.license-text {
+  margin: 0.75rem 0 1.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #24364a;
+  border-radius: 11px;
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.legal-prose blockquote {
+  margin: 0.85rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--gold);
+  border-radius: 0 10px 10px 0;
+  background: var(--gold-bg);
+}
+
+.legal-prose blockquote p {
+  margin: 0;
+  font-size: 0.9rem;
+}

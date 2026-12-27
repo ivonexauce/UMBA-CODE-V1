@@ -674,7 +674,16 @@ it.live(
         yield* Effect.promise(() => fs.mkdir(configDirectory))
         const opencode = yield* EffectSdk.create(
           {
-            config: { directory: configDirectory, project: false, content: "{}" },
+            config: {
+              directory: configDirectory,
+              project: false,
+              // This test exercises lazy workspace provisioning from a model-selected tool call. Shell
+              // execution requires explicit approval by default, so grant it here rather than testing a
+              // permission prompt.
+              content: JSON.stringify({
+                permissions: [{ action: "shell", resource: "*", effect: "allow" }],
+              }),
+            },
             workspaceProviders: { fake: driver },
           },
           {

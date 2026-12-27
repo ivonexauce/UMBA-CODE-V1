@@ -1,0 +1,26 @@
+bun test v1.4.5 (a7733435c)
+
+gateway/test/security.test.ts:
+{"level":"error","time":"2026-12-18T04:54:31.117Z","message":"identity check failed","error":"ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"level":"error","time":"2026-12-18T04:54:32.904Z","message":"backai auth proxy failed","error":"ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+
+gateway/test/desktop-auth.test.ts:
+{"level":"info","time":"2026-12-18T04:54:33.704Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.707Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.717Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.720Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.721Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.722Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.722Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.723Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.723Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.723Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.723Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.724Z","message":"desktop auth session revoked","sessionId":"das_j9G121Lh9AVB-v1q6dE-AB2i"}
+{"level":"info","time":"2026-12-18T04:54:33.724Z","message":"desktop auth approved","tenantId":"tenant-1","userId":"user-1"}
+{"level":"info","time":"2026-12-18T04:54:33.724Z","message":"desktop auth code exchanged","tenantId":"tenant-1","userId":"user-1"}
+
+ 131 pass
+ 0 fail
+ 1750 expect() calls
+Ran 131 tests across 10 files. [10.09s]

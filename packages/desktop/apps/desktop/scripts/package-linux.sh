@@ -8,11 +8,11 @@ version=${OPENCODE_RUNE_VERSION:?}
 expected="opencode-rune $version (${OPENCODE_RUNE_BUILD_CHANNEL:?})"
 [[ $("$bin" --version) == "$expected" ]] || { echo "Expected $expected" >&2; exit 1; }
 
-# Match official OpenCode channel identities, icons, and window classes
+# Preserve upstream channel identifiers, icons, and window classes for compatibility
 # (packages/desktop/src/main/identity.ts; apps/desktop/src/workspace/lifecycle/launch/boot.rs).
 case $OPENCODE_RUNE_BUILD_CHANNEL in
   stable)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode}
+    app_name=${OPENCODE_RUNE_APP_NAME:-"UMBA CODE"}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-ai.opencode.desktop}
     icon_assets=$(dirname "$0")/../assets/icon-prod
     slug=opencode
@@ -21,7 +21,7 @@ case $OPENCODE_RUNE_BUILD_CHANNEL in
     compat_relaunch_link=opt/OpenCode/ai.opencode
     ;;
   dev)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode Dev}
+    app_name=${OPENCODE_RUNE_APP_NAME:-"UMBA CODE Dev"}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-ai.opencode.desktop.dev}
     icon_assets=$(dirname "$0")/../assets/icon-dev
     slug=opencode-dev
@@ -30,7 +30,7 @@ case $OPENCODE_RUNE_BUILD_CHANNEL in
     compat_relaunch_link="opt/OpenCode Dev/ai.opencode.desktop.dev"
     ;;
   beta)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode (Rune) Beta}
+    app_name=${OPENCODE_RUNE_APP_NAME:-"UMBA CODE (Rune) Beta"}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-opencode-rune}
     icon_assets=$(dirname "$0")/../assets/icon
     slug=opencode-rune
@@ -39,7 +39,7 @@ case $OPENCODE_RUNE_BUILD_CHANNEL in
     compat_relaunch_link=
     ;;
   *)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode Dev}
+    app_name=${OPENCODE_RUNE_APP_NAME:-"UMBA CODE Dev"}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-ai.opencode.desktop.local}
     icon_assets=$(dirname "$0")/../assets/icon-dev
     slug=opencode-dev-local
@@ -55,7 +55,7 @@ case $machine in
   aarch64) arch=arm64 deb_arch=arm64 runtime_asset_id=326011362 runtime_sha=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
   *) echo "Unsupported machine: $machine" >&2; exit 1 ;;
 esac
-stem="$out/OpenCode-Rune-$version-linux-$arch"
+stem="$out/UMBA-CODE-Rune-$version-linux-$arch"
 work=$(mktemp -d "$out/.package.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 script_dir=$(cd "$(dirname "$0")" && pwd)
@@ -69,7 +69,7 @@ desktop=share/applications/$wm_class.desktop
 doc=share/doc/$slug
 # The app's own URL scheme, as the binary has it (`win_install::Product::from_build`): the one
 # the build was given, else the channel's. The desktop file claims it, so `xdg-open` and a
-# browser hand its links to the app (the OpenCode Console's return after a sign-in is one);
+# browser hand its links to the app (the UMBA CODE Console's return after a sign-in is one);
 # a running app gets them from the new process (`rune::single_instance`).
 scheme=${OPENCODE_RUNE_URL_SCHEME:-}
 if [[ -z $scheme ]]; then
@@ -193,7 +193,7 @@ MimeType=x-scheme-handler/$scheme;
 EOF
 chmod 0644 "$root/usr/$desktop"
 # Electron's stable launcher was `opencode-desktop.desktop`: pins that name it keep working. Hidden,
-# without the scheme, and without StartupWMClass so the menu shows one OpenCode, only the visible
+# without the scheme, and without StartupWMClass so the menu shows one UMBA CODE, only the visible
 # file claims links, and desktops (notably GNOME <= 42) bind windows to `$desktop`.
 compat_desktop=share/applications/opencode-desktop.desktop
 compat_rpm_install=""
@@ -215,7 +215,7 @@ fi
 if [[ -n $compat_relaunch_link ]]; then
   # Electron's DebUpdater/RpmUpdater calls electron.app.relaunch() after dpkg/rpm upgrades package
   # `opencode` (`/opt/OpenCode/ai.opencode`) or `opencode-dev`
-  # (`/opt/OpenCode Dev/ai.opencode.desktop.dev`). Ship a relative compat symlink to
+  # (`/opt/UMBA CODE Dev/ai.opencode.desktop.dev`). Ship a relative compat symlink to
   # `/usr/bin/$slug` so relaunch succeeds instead of ENOENT; `/proc/self/exe` canonicalizes
   # through the symlink to `/usr/bin/$slug`, preserving Deb/Rpm install detection.
   install -d -m 0755 "$root/opt" "$root/$compat_relaunch_dir"

@@ -1,66 +1,56 @@
 name: Bug report
-description: Report an issue that should be fixed (avoid pasting giant AI generated summaries or your issue may be closed/ignored)
+description: Report a reproducible defect in UMBA CODE
+labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. Remove secrets, tokens, cookies, private keys and personal data from logs before posting. Security vulnerabilities must be reported privately via the link in the issue chooser.
+
   - type: textarea
     id: description
     attributes:
       label: Description
-      description: Describe the bug you encountered
-      placeholder: What happened?
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Desktop app
+        - Website / documentation
+        - Gateway / account
+        - CLI
+        - Other
     validations:
       required: true
 
   - type: input
-    id: plugins
+    id: version
     attributes:
-      label: Plugins
-      description: What plugins are you using?
+      label: Version or commit
+      description: Release version, commit SHA, and operating system.
     validations:
-      required: false
-
-  - type: input
-    id: opencode-version
-    attributes:
-      label: OpenCode version
-      description: What version of OpenCode are you using?
-    validations:
-      required: false
+      required: true
 
   - type: textarea
     id: reproduce
     attributes:
       label: Steps to reproduce
-      description: How can we reproduce this issue?
       placeholder: |
-        1.
-        2.
-        3.
+        1. Open ...
+        2. Click ...
+        3. Observe ...
     validations:
-      required: false
+      required: true
 
   - type: textarea
-    id: screenshot-or-link
+    id: logs
     attributes:
-      label: Screenshot
-      description: Attach a screenshot or recording
-      placeholder: Drag and drop screenshot here
-    validations:
-      required: false
-
-  - type: input
-    id: os
-    attributes:
-      label: Operating System
-      description: what OS are you using?
-      placeholder: e.g., macOS 26.0.1, Ubuntu 22.04, Windows 11
-    validations:
-      required: false
-
-  - type: input
-    id: terminal
-    attributes:
-      label: Terminal
-      description: what terminal are you using?
-      placeholder: e.g., iTerm2, Ghostty, Alacritty, Windows Terminal
+      label: Redacted logs or screenshots
+      description: Remove credentials and personal data before pasting.
     validations:
       required: false

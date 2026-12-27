@@ -641,7 +641,7 @@ fn apply(tui: &Tui, info: Info) {
     {
         let mut state = tui.theme.borrow_mut();
         if new.name != old.name {
-            state.config_name(new.name.as_deref().unwrap_or("opencode"));
+            state.config_name(new.name.as_deref().unwrap_or("umba"));
             changed = true;
         }
         if new.mode != old.mode

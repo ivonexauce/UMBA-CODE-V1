@@ -1,6 +1,6 @@
 //! Desktop's colour themes (Settings › Appearance › Theme). `assets/themes.json` holds each
 //! of Desktop's theme files resolved as Desktop resolves them (`tools/themes.ts`), so a theme
-//! here paints what it paints there. The default, OpenCode, keeps `assets/theme.json` and
+//! here paints what it paints there. The default, UMBA CODE, keeps `assets/theme.json` and
 //! takes only its code colours from there.
 //!
 //! The chosen theme is per thread, like Rune's blend mode: the view reads it through
@@ -207,7 +207,7 @@ fn desktop() -> &'static [Arc<Info>] {
         }
         let asset = |json| Tokens::Asset { json, read: RwLock::new(None) };
         let default = list.iter().find(|(h, _)| h.id == DEFAULT).map_or_else(|| Tokens::Given(Default::default()), |(_, json)| asset(*json));
-        std::iter::once(Arc::new(Info { id: DEFAULT.into(), name: "OpenCode".into(), source: ThemeSource::Bundled, tokens: default }))
+        std::iter::once(Arc::new(Info { id: DEFAULT.into(), name: "UMBA CODE".into(), source: ThemeSource::Bundled, tokens: default }))
             .chain(list.into_iter().filter(|(h, _)| h.id != DEFAULT).map(|(h, json)| Arc::new(Info { id: h.id, name: h.name, source: ThemeSource::Bundled, tokens: asset(json) })))
             .collect()
     })

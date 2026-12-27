@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks a signed OpenCode.app / OpenCode Dev.app: its Info.plist, --version output, Developer ID
+# Checks a signed UMBA CODE.app / UMBA CODE Dev.app: its Info.plist, --version output, Developer ID
 # signature, URL scheme, local-network usage text, stable's icon assets, signing team, hardened
 # runtime, and entitlements.
 #   apps/desktop/scripts/validate-app.sh "<App.app>" <version> <channel>
@@ -11,7 +11,7 @@ version=$2
 channel=$3
 case "$channel" in
   stable)
-    default_name=OpenCode
+    default_name="UMBA CODE"
     default_exe=OpenCode
     default_id=ai.opencode.desktop
     default_scheme=opencode
@@ -19,7 +19,7 @@ case "$channel" in
     default_legacy_trampoline=0
     ;;
   dev)
-    default_name="OpenCode Dev"
+    default_name="UMBA CODE Dev"
     default_exe="OpenCode Dev"
     default_id=ai.opencode.desktop.dev
     default_scheme=opencode
@@ -27,7 +27,7 @@ case "$channel" in
     default_legacy_trampoline=1
     ;;
   beta)
-    default_name="OpenCode (Rune) Beta"
+    default_name="UMBA CODE (Rune) Beta"
     default_exe=opencode-desktop
     default_id=anomaly.opencode-rune.beta
     default_scheme=opencode-rune-beta
@@ -35,7 +35,7 @@ case "$channel" in
     default_legacy_trampoline=0
     ;;
   *)
-    default_name="OpenCode Dev"
+    default_name="UMBA CODE Dev"
     default_exe=opencode-desktop
     default_id=ai.opencode.desktop.local
     default_scheme=opencode-local

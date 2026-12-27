@@ -552,6 +552,29 @@ describe("ShellTool scanner permissions", () => {
       }),
     ))
 
+  test("default build agent permissions request approval before shell execution", () =>
+    withScanner((registry, fixture) =>
+      Effect.gen(function* () {
+        const agents = yield* Agent.Service
+        yield* agents.transform((editor) =>
+          editor.update(toolIdentity.agent, (agent) => {
+            agent.permissions = Agent.Info.default(toolIdentity.agent).permissions
+          }),
+        )
+        const marker = path.join(fixture.active, "marker")
+        const result = yield* runPermissionCommand(registry, "printf hello > marker", marker, ["reject"])
+        expect(result.requests.map((request) => request.action)).toContain("shell")
+        expect(Exit.isFailure(result.exit)).toBe(true)
+        if (Exit.isFailure(result.exit))
+          expect(
+            result.exit.cause.reasons.some(
+              (reason) => Cause.isDieReason(reason) && reason.defect instanceof Permission.DeclinedError,
+            ),
+          ).toBe(true)
+        expect(yield* Effect.promise(() => Bun.file(marker).exists())).toBe(false)
+      }),
+    ))
+
   test("unanalyzable commands run under allow-all rules", () =>
     withScanner((registry, fixture) =>
       Effect.gen(function* () {

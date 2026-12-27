@@ -25,7 +25,7 @@ use sha2::{Digest, Sha256};
 
 /// Canonical internal error returned when no OpenCode CLI executable can be resolved.
 pub(super) const ERR_CLI_NOT_FOUND: &str =
-    "OpenCode CLI executable not found. Install OpenCode or run opencode serve --service.";
+    "UMBA CODE CLI executable not found. Install UMBA CODE or run the CLI with serve --service.";
 
 /// The first --version after an update can take several seconds while antivirus scans it
 /// (desktop-cli.ts:17).

@@ -1,0 +1,7 @@
+2026-12-20 16:43:28.618 OpenCode Dev[58144:901059] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/t7/1bsxsh6928g1xl6rgqyg_81m0000gn/T/ai.opencode.desktop.dev.savedState
+updater: off (no signed UMBA update feed configured (debug builds may set OPENCODE_RUNE_UPDATE_FEED))
+plugins: sidecar GUI plugin sync failed: GET /api/plugin?location%5Bdirectory%5D=%2FUsers%2Fumbaconsultingengineers: connection failed: Connection refused (os error 61)
+plugins: sidecar GUI plugin sync failed: GET /api/plugin?location%5Bdirectory%5D=%2FUsers%2Fumbaconsultingengineers: connection failed: Connection refused (os error 61)
+opencode-rune: replacing background service (pid 87774, version Some("2.6.3") -> Some("0.0.0-dev-1502"), attempt #1)
+plugins: sidecar GUI plugin sync failed: GET /api/plugin?location%5Bdirectory%5D=%2FUsers%2Fumbaconsultingengineers: connection failed: Connection refused (os error 61)
+opencode-rune: starting local OpenCode background service (pid 58209)

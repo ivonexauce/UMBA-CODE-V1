@@ -1,0 +1,67 @@
+mobile-375x812 / -> "UMBA CODE — Build Anything. Think Beyond Code." h1="Build Anything. Think Beyond Code." css=1 overflow=0px OK
+mobile-375x812 /download/ -> "Download Centre — UMBA CODE" h1="Download UMBA CODE" css=1 overflow=0px OK
+mobile-375x812 /docs/ -> "Documentation — UMBA CODE" h1="UMBA CODE Documentation" css=1 overflow=0px OK
+mobile-375x812 /models/ -> "AI Models Directory — UMBA CODE" h1="Know what is free before you commit" css=1 overflow=0px OK
+mobile-375x812 /developers/ -> "Developers & API Reference — UMBA CODE" h1="Build on the UMBA Gateway" css=1 overflow=0px OK
+mobile-375x812 /free-ai/ -> "Free AI & BYOK Guide — UMBA CODE" h1="Free AI, honestly explained" css=1 overflow=0px OK
+mobile-375x812 /pricing/ -> "Pricing — UMBA CODE" h1="No subscriptions. No payment forms. No invented tiers." css=1 overflow=0px OK
+mobile-375x812 /about/ -> "About — UMBA CODE" h1="An open-source engineering workspace from UMBA Consulting Engineers" css=1 overflow=0px OK
+mobile-375x812 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+mobile-375x812 mobile nav -> toggle=true navVisible=true links=9 OK
+mobile-375x812 /account/ honest unavailability -> OK (Skip to main content UMBA CODE by UMBA Consulting Engineers  UMBA ACCOUNT  One account for identity, console and desktop handoff  UMBA Account uses the connecte)
+tablet-768x1024 / -> "UMBA CODE — Build Anything. Think Beyond Code." h1="Build Anything. Think Beyond Code." css=1 overflow=0px OK
+tablet-768x1024 /download/ -> "Download Centre — UMBA CODE" h1="Download UMBA CODE" css=1 overflow=0px OK
+tablet-768x1024 /docs/ -> "Documentation — UMBA CODE" h1="UMBA CODE Documentation" css=1 overflow=0px OK
+tablet-768x1024 /models/ -> "AI Models Directory — UMBA CODE" h1="Know what is free before you commit" css=1 overflow=0px OK
+tablet-768x1024 /developers/ -> "Developers & API Reference — UMBA CODE" h1="Build on the UMBA Gateway" css=1 overflow=0px OK
+tablet-768x1024 /free-ai/ -> "Free AI & BYOK Guide — UMBA CODE" h1="Free AI, honestly explained" css=1 overflow=0px OK
+tablet-768x1024 /pricing/ -> "Pricing — UMBA CODE" h1="No subscriptions. No payment forms. No invented tiers." css=1 overflow=0px OK
+tablet-768x1024 /about/ -> "About — UMBA CODE" h1="An open-source engineering workspace from UMBA Consulting Engineers" css=1 overflow=0px OK
+tablet-768x1024 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+tablet-768x1024 mobile nav -> toggle=true navVisible=true links=9 OK
+tablet-768x1024 /account/ honest unavailability -> OK (Skip to main content UMBA CODE by UMBA Consulting Engineers Sign in  UMBA ACCOUNT  One account for identity, console and desktop handoff  UMBA Account uses the )
+desktop-1280x800 / -> "UMBA CODE — Build Anything. Think Beyond Code." h1="Build Anything. Think Beyond Code." css=1 overflow=0px OK
+desktop-1280x800 /download/ -> "Download Centre — UMBA CODE" h1="Download UMBA CODE" css=1 overflow=0px OK
+desktop-1280x800 /docs/ -> "Documentation — UMBA CODE" h1="UMBA CODE Documentation" css=1 overflow=0px OK
+desktop-1280x800 /models/ -> "AI Models Directory — UMBA CODE" h1="Know what is free before you commit" css=1 overflow=0px OK
+desktop-1280x800 /developers/ -> "Developers & API Reference — UMBA CODE" h1="Build on the UMBA Gateway" css=1 overflow=0px OK
+desktop-1280x800 /free-ai/ -> "Free AI & BYOK Guide — UMBA CODE" h1="Free AI, honestly explained" css=1 overflow=0px OK
+desktop-1280x800 /pricing/ -> "Pricing — UMBA CODE" h1="No subscriptions. No payment forms. No invented tiers." css=1 overflow=0px OK
+desktop-1280x800 /about/ -> "About — UMBA CODE" h1="An open-source engineering workspace from UMBA Consulting Engineers" css=1 overflow=0px OK
+desktop-1280x800 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+desktop-1280x800 /account/ honest unavailability -> OK (Skip to main content UMBA CODE by UMBA Consulting Engineers Product Download Documentation Models Developers Pricing Sign in Developer Console  UMBA ACCOUNT  On)
+desktop-1440x900 / -> "UMBA CODE — Build Anything. Think Beyond Code." h1="Build Anything. Think Beyond Code." css=1 overflow=0px OK
+desktop-1440x900 /download/ -> "Download Centre — UMBA CODE" h1="Download UMBA CODE" css=1 overflow=0px OK
+desktop-1440x900 /docs/ -> "Documentation — UMBA CODE" h1="UMBA CODE Documentation" css=1 overflow=0px OK
+desktop-1440x900 /models/ -> "AI Models Directory — UMBA CODE" h1="Know what is free before you commit" css=1 overflow=0px OK
+desktop-1440x900 /developers/ -> "Developers & API Reference — UMBA CODE" h1="Build on the UMBA Gateway" css=1 overflow=0px OK
+desktop-1440x900 /free-ai/ -> "Free AI & BYOK Guide — UMBA CODE" h1="Free AI, honestly explained" css=1 overflow=0px OK
+desktop-1440x900 /pricing/ -> "Pricing — UMBA CODE" h1="No subscriptions. No payment forms. No invented tiers." css=1 overflow=0px OK
+desktop-1440x900 /about/ -> "About — UMBA CODE" h1="An open-source engineering workspace from UMBA Consulting Engineers" css=1 overflow=0px OK
+desktop-1440x900 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+desktop-1440x900 /account/ honest unavailability -> OK (Skip to main content UMBA CODE by UMBA Consulting Engineers Product Download Documentation Models Developers Pricing Sign in Developer Console  UMBA ACCOUNT  On)
+desktop-1920x1080 / -> "UMBA CODE — Build Anything. Think Beyond Code." h1="Build Anything. Think Beyond Code." css=1 overflow=0px OK
+desktop-1920x1080 /download/ -> "Download Centre — UMBA CODE" h1="Download UMBA CODE" css=1 overflow=0px OK
+desktop-1920x1080 /docs/ -> "Documentation — UMBA CODE" h1="UMBA CODE Documentation" css=1 overflow=0px OK
+desktop-1920x1080 /models/ -> "AI Models Directory — UMBA CODE" h1="Know what is free before you commit" css=1 overflow=0px OK
+desktop-1920x1080 /developers/ -> "Developers & API Reference — UMBA CODE" h1="Build on the UMBA Gateway" css=1 overflow=0px OK
+desktop-1920x1080 /free-ai/ -> "Free AI & BYOK Guide — UMBA CODE" h1="Free AI, honestly explained" css=1 overflow=0px OK
+desktop-1920x1080 /pricing/ -> "Pricing — UMBA CODE" h1="No subscriptions. No payment forms. No invented tiers." css=1 overflow=0px OK
+desktop-1920x1080 /about/ -> "About — UMBA CODE" h1="An open-source engineering workspace from UMBA Consulting Engineers" css=1 overflow=0px OK
+desktop-1920x1080 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+desktop-1920x1080 /account/ honest unavailability -> OK (Skip to main content UMBA CODE by UMBA Consulting Engineers Product Download Documentation Models Developers Pricing Sign in Developer Console  UMBA ACCOUNT  On)
+
+FAILURES: 5
+mobile-375x812 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+tablet-768x1024 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+desktop-1280x800 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+desktop-1440x900 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+desktop-1920x1080 /console/ -> "Developer Console — Overview — UMBA CODE" h1="Overview" css=1 overflow=0px FAIL: console: Failed to load resource: the server responded with a status of 503 (); bad responses: 503 https://code.umbaconsulting.com/api/auth/get-session
+
+# Interpretation (2026-12-20):
+# All 45 route/viewport checks render HTTP 200 with correct titles/h1 and zero horizontal overflow;
+# mobile navigation opens at 375x812 and 768x1024; /account/ shows honest unavailability.
+# The only "failures" reported by the checker are expected 503 responses from
+# GET /api/auth/get-session on /console/ because UMBA_GATEWAY_ORIGIN is unset on the deployed static
+# Hostinger site (documented /api/health behavior: 503 {"error":{"code":"GATEWAY_NOT_CONFIGURED"}}).
+# The console renders its honest "unavailable / gateway not configured" state; it does not simulate data.

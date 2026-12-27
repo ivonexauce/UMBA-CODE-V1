@@ -18,15 +18,15 @@ use crate::args::PairArgs;
 use crate::output::{Exit, print};
 use crate::prompt;
 
-const NOT_ENABLED: &str = "Remote access was not enabled. To pair locally, run `opencode pair`.";
+const NOT_ENABLED: &str = "Remote access was not enabled. To pair locally, run `umba pair`.";
 
-pub const REMOTE_WARNING: &str = "This will expose your OpenCode server to the internet.\nTraffic is end-to-end encrypted, and access requires your server password.\nTo pair locally instead, run `opencode pair` without the --remote flag.";
+pub const REMOTE_WARNING: &str = "This will expose your UMBA CODE server to the internet.\nTraffic is end-to-end encrypted, and access requires your server password.\nTo pair locally instead, run `umba pair` without the --remote flag.";
 
 pub fn run(_context: &Context, args: &PairArgs) -> error::Result<()> {
     let local = Local::from_env()?;
     let config = local.config().read()?;
     if config.disabled == Some(true) {
-        bail!("Pairing requires the background service; run `opencode service unset disabled` first");
+        bail!("Pairing requires the background service; run `umba service unset disabled` first");
     }
     if args.remote && args.url.is_some() {
         bail!("--remote cannot be combined with --url");
@@ -134,7 +134,7 @@ fn ssh_hint(endpoint: &str) -> Option<String> {
             format!("  ssh -L {port}:{host}:{port} <host>"),
             format!("  If port {port} is busy locally, forward another port and use it in the link."),
             String::new(),
-            "  To connect from other devices, run `opencode service set hostname 0.0.0.0`.".into(),
+            "  To connect from other devices, run `umba service set hostname 0.0.0.0`.".into(),
             String::new(),
         ]
         .join("\n")
@@ -200,7 +200,7 @@ async fn remote_url(local: &Local, client: &Client) -> error::Result<String> {
         .await
         .map_err(|_| {
             err!(
-                "Timed out waiting for the remote tunnel; run `opencode pair --remote` again to retry.\nBehind an HTTP proxy, give the background service its address with `opencode service set env HTTPS_PROXY <url>` (and `NO_PROXY` for hosts to reach directly)."
+                "Timed out waiting for the remote tunnel; run `umba pair --remote` again to retry.\nBehind an HTTP proxy, give the background service its address with `umba service set env HTTPS_PROXY <url>` (and `NO_PROXY` for hosts to reach directly)."
             )
         })
 }

@@ -15,7 +15,8 @@ use crate::state::{
     DiagnosticSnapshot, Lifecycle, LifecycleEffect, LifecycleEvent, StateView, step, view_state,
 };
 use crate::{
-    AUTO_CHECK_PREF, INSTALL_ON_QUIT_PREF, ISOLATED, UpdaterHost, config, config_os, store,
+    AUTO_CHECK_PREF, INSTALL_ON_QUIT_PREF, ISOLATED, NOT_CONFIGURED, UpdaterHost, config,
+    config_os, store,
 };
 
 #[derive(Default)]
@@ -209,6 +210,7 @@ enum HostGate {
     Policy(Decision),
     PackageManaged,
     EnvDisabled,
+    NotConfigured,
 }
 
 impl HostGate {
@@ -221,11 +223,17 @@ impl HostGate {
             Self::Policy(decision) => decision_str(decision),
             Self::PackageManaged => "package_managed",
             Self::EnvDisabled => "env_disabled",
+            Self::NotConfigured => "not_configured",
         }
     }
 }
 
 fn eval_host_gate(decision: Decision) -> HostGate {
+    // Fail closed before any policy/env can enable updates: no validated signed UMBA feed means
+    // no updater service and no network path in production builds.
+    if !config::updater_configured() {
+        return HostGate::NotConfigured;
+    }
     if !decision.allowed() || decision == Decision::OptedIn {
         return HostGate::Policy(decision);
     }
@@ -289,7 +297,7 @@ pub fn diagnostic_snapshot(s: &dyn UpdaterHost) -> DiagnosticSnapshot {
         auto_check: crate::auto_check_enabled(),
         install_on_quit: crate::install_on_quit_enabled(),
         supports_install_on_quit: cfg!(any(target_os = "macos", windows)),
-        custom_feed_configured: config::debug_feed().is_some(),
+        custom_feed_configured: config::updater_configured(),
     };
     if let Some(service) = s.updater().service_ref() {
         let service = service.borrow();
@@ -312,11 +320,14 @@ pub fn diagnostic_snapshot(s: &dyn UpdaterHost) -> DiagnosticSnapshot {
 }
 
 pub(crate) fn disabled_view() -> StateView {
-    let isolated = matches!(
-        host_gate(),
-        HostGate::Policy(Decision::HarnessWindowSuppressed | Decision::ScratchRootSuppressed)
-    );
-    StateView::plain("disabled", isolated.then(|| ISOLATED.to_owned()))
+    let reason = match host_gate() {
+        HostGate::Policy(Decision::HarnessWindowSuppressed | Decision::ScratchRootSuppressed) => {
+            Some(ISOLATED)
+        }
+        HostGate::NotConfigured => Some(NOT_CONFIGURED),
+        _ => None,
+    };
+    StateView::plain("disabled", reason.map(str::to_owned))
 }
 
 fn log_suppressed_once(gate: HostGate) {
@@ -330,6 +341,9 @@ fn log_suppressed_once(gate: HostGate) {
         }
         HostGate::PackageManaged => "package-managed install (Nix)",
         HostGate::EnvDisabled => "disabled via OPENCODE_DISABLE_AUTOUPDATE",
+        HostGate::NotConfigured => {
+            "no signed UMBA update feed configured (debug builds may set OPENCODE_RUNE_UPDATE_FEED)"
+        }
         HostGate::Policy(_) => return,
     };
     if !LOGGED.swap(true, Ordering::Relaxed) {

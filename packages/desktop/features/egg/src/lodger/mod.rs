@@ -9,6 +9,8 @@ pub mod render;
 
 use std::collections::VecDeque;
 
+use opencode_ui::wordmark::LETTER_CX;
+
 use super::wordmark::{self, Event, State};
 use super::{FrameLoop, FrameLoopEvent};
 
@@ -22,9 +24,6 @@ const SLIP: f64 = 60.0;
 const HOLE_MAGNET: f64 = 24.0;
 /// A blink (`blinkOnce`): the eyes close to a tenth and open again over 160 ms, eased in and out.
 pub const BLINK: f64 = 0.16;
-
-/// Each letter's bottom-centre pivot.
-pub const LETTER_CX: [f64; 8] = [12.0, 42.0, 72.0, 102.0, 132.0, 162.0, 192.0, 222.0];
 
 /// Everything the lodger draws, as `render` writes it (`c` in Desktop).
 #[derive(Clone, Copy, Debug)]

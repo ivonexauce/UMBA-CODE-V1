@@ -40,7 +40,7 @@ const layer = Layer.effect(
       yield* Effect.sleep(interval).pipe(
         Effect.andThen(Effect.suspend(() => PubSub.publish(intervals, ++cycle))),
         Effect.forever,
-        Effect.forkScoped,
+        Effect.forkScoped({ startImmediately: true }),
       )
     }
 

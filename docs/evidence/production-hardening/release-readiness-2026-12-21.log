@@ -1,0 +1,120 @@
+UMBA CODE V1 — Release readiness evidence (2026-12-21T05:36Z)
+Worktree: /Users/umbaconsultingengineers/UMBA-CODE-V1-production
+Branch: production-hardening
+Verified code/pipeline commit: e4129b54e33552ca9dbe2a8b46b8fb7db494c0a0
+Documentation baseline includes b01d9049d7 plus this release-readiness documentation update.
+Safety: .umba symlink/checkout remains untracked and was never staged; main @ 78bd910eb3,
+phase4-chrome-extension @ f9ce7de3cc, and website-release-phase2 @ 7cad05dc6f untouched.
+
+## CI runs
+50660799529 @ 1a8d2f02c0 — cancelled after old Windows one-step packaging hung.
+50671327057 @ ea99062e7b — cancelled after Windows job hang; other builds passed.
+50728204710 @ e4129b54e3 — workflow_dispatch; headSha e4129b54e33552ca9dbe2a8b46b8fb7db494c0a0
+  created 2026-12-21T04:27:32Z; updated/completed 2026-12-21T05:09:59Z; conclusion: success
+  URL: https://github.com/ivonexauce/UMBA-CODE-V1/actions/runs/50728204710
+  jobs:
+    resolve version and channel          success 04:27:35-04:27:38
+    validate (tests + guardrails)        success 04:27:35-04:28:45
+    build Linux (arm64)                  success 04:27:42-04:38:33
+    build Linux (x64)                    success 04:27:40-04:46:30
+    build macOS (arm64)                  success 04:27:40-04:47:00
+    build Windows (x64)                  success 04:27:41-04:57:20
+    build macOS (x64)                    success 04:27:42-05:08:55
+    collect artifacts and checksums      success 05:08:57-05:09:58
+    sign and notarize macOS              skipped (sign=false)
+    sign and publish draft release       skipped (publish=false)
+  validate job: bun test -> 162 pass, 0 fail, 2012 expect() calls, 14 files;
+    desktop guardrails -> 14/14 passed.
+  Windows artifact umba-windows-x64 id 17409060744 final size 274110962 bytes.
+  Combined artifact umba-release-artifacts id 17409690483 final size 1207318083 bytes
+    containing SHA256SUMS for all 17 release/checksum files.
+
+## CI SHA256SUMS (run 50728204710)
+090138863c7ba2f2657bf6b155ce5557a45f5dcc39f48025909c5d8987bd5bf1  UMBA-CODE-0.0.0-dev-macos-arm64.dmg
+050e976242ce30583261a381e88a1f8413b1a9edced2fb1a935e3f344593a398  UMBA-CODE-0.0.0-dev-macos-arm64.sha256
+11931526332fb65994834d73d836bca2bf2493eb0588ba19021b287aa995d0ed  UMBA-CODE-0.0.0-dev-macos-arm64.zip
+9b6e3863a88225e57c881988cb1823ffc980032bd1286afe9fcff51d971e0044  UMBA-CODE-0.0.0-dev-macos-x64.dmg
+8311c5292f0b6d95e82a324e714c18893dc11ae5b8cdcbbf22ad419d2307c5c8  UMBA-CODE-0.0.0-dev-macos-x64.sha256
+40996eb6ff20b284c2b09ef6aaa3cb64939cc4ebdc059404afaea2a6aeb7fbf2  UMBA-CODE-0.0.0-dev-macos-x64.zip
+b8eda4c15b3e07d07497c914c18b031137bde67af7aaecca79c7c06ddb44a784  UMBA-CODE-Rune-0.0.0-dev-linux-arm64.AppImage
+c1b777539e1bfde7016319c38e1d1351c659c58eb310314e478cc369c45a4498  UMBA-CODE-Rune-0.0.0-dev-linux-arm64.deb
+0bce9380f4375452ceef1466f782ab6737a3e54a3b742ef6ab81785cd7492c28  UMBA-CODE-Rune-0.0.0-dev-linux-arm64.rpm
+cbab5237abdccb787a35136e2dbaf590467be36760a9c8049f6bb6a946c06b8d  UMBA-CODE-Rune-0.0.0-dev-linux-arm64.tar.zst
+15e558b6d034eb476c2d88049f076ff087f590181302ff8f8aaa1fda01a74e99  UMBA-CODE-Rune-0.0.0-dev-linux-x64.AppImage
+e33405295fdd84508ca3f804d8947b15888e43815f8e18654b7188983c465108  UMBA-CODE-Rune-0.0.0-dev-linux-x64.deb
+06099cf2c2ebf13dbf58e92d576421405842b53e623638d906aa507838c59819  UMBA-CODE-Rune-0.0.0-dev-linux-x64.rpm
+1efe072965528a3336633def939b75e2921e254b77548f41e71d47c6242a648d  UMBA-CODE-Rune-0.0.0-dev-linux-x64.tar.zst
+95573a8513e81eaef38f584d53f099506f50fd1703a1c714f4d67cba6cff7358  UMBA-CODE-Rune-0.0.0-dev-windows-x64-setup.exe
+71f5b29204465c6a383f90da0f846be3af7e177cf87a4028c101002a0c4a576c  UMBA-CODE-Rune-0.0.0-dev-windows-x64.tar.zst
+7a678392c436fb7ac36234f9f8f4481d522c0e8286731784bc3c009f51ce09e4  UMBA-CODE-Rune-0.0.0-dev-windows-x64.zip
+
+## Windows artifact inspection (downloaded)
+Directory: /Users/umbaconsultingengineers/UMBA-CODE-V1-release-artifacts/ci-50728204710/umba-windows-x64
+setup.exe: 83405824 bytes; PE32+ x86-64 GUI subsystem 2; cert_table_rva=0 cert_table_size=0;
+  UTF-16 metadata ProductName="UMBA CODE Dev", CompanyName="UMBA CODE Dev Setup",
+  FileVersion/ProductVersion="0.0.0-dev"; embedded standalone tar.zst payload at offset 783618,
+  SHA-256 matches standalone tar.zst exactly.
+zip: 110123378 bytes; 129 files; opencode-desktop.exe 296960 bytes SHA-256
+  96b12ee3d10334cb07b07ba80b7f2c3a05a6baea55c5b65bcad6875c8300b7ed;
+  opencode-desktop.dll 209480192 bytes SHA-256
+  8f090d3d1c53651d270dc99cd224d039440f4d51bc5068eaa32e7e7098da50f0;
+  certificate table size 0 on both PE files.
+tar.zst: 82381010 bytes; 130 entries; recursive file SHA-256 list identical to zip.
+Signing status: unsigned development artifacts (no Authenticode certificate table).
+
+## Local tests/checks (2026-12-21)
+cd umba && bun test tests/desktop-release-pipeline.test.ts tests/desktop-branding.test.ts tests/desktop-deploy-phase3.test.ts
+  -> 21 pass, 0 fail, 618 expect() calls, 3 files (bun 1.4.5 local).
+Previously verified local results: umba 162 pass/0 fail/2012 expects/14 files;
+packages/core permission+tool-shell 280 pass/7 skip/0 fail; desktop guardrails 14/14;
+updater-trust cargo test 5 pass; gateway oxlint clean.
+Website worktree /Users/umbaconsultingengineers/UMBA-CODE-V1-website @
+7cad05dc6f15dc474958ccdfc3986a45d6c36b94 branch website-release-phase2 clean:
+  bun test -> 66 pass, 0 fail, 2193 expect() calls, 6 files;
+  bun run typecheck -> clean 42 files;
+  bun run build -> 41 routes + 404.html (42 HTML files), CSP hash unchanged;
+  bun run test:browser -> mobile 375x812, tablet 768x1024, desktop 1280x800 pass;
+  12 regenerated evidence PNG diffs reverted; no push/merge/deploy.
+git diff --stat b9e9eb7816..7cad05dc6f -> 111 files changed, 442 insertions(+), 254 deletions(-), 1 commit.
+Markdown relative link check across edited docs -> no missing links.
+git diff --check -> clean.
+
+## Repository environment read-only inspection
+gh api repos/ivonexauce/UMBA-CODE-V1/actions/permissions ->
+  enabled=true, allowed_actions=all, sha_pinning_required=false
+gh api .../environments -> total_count 0
+gh api .../actions/secrets -> total_count 0
+gh api .../actions/variables -> total_count 0
+security find-identity -v -p codesigning -> "0 valid identities found"
+No environment/secret/variable/repo visibility/branch protection change was made.
+JSON metadata placeholders for reviewers/secrets in the signing runbook are documented
+requirements only; nothing was executed or provisioned.
+
+## Local validation limits
+Docker CLI/daemon unavailable; Postgres not running; pwsh unavailable on this host.
+Production deployment/server runbook steps and Windows signing job are NOT EXECUTED.
+Independent penetration test: NOT IMPLEMENTED (no external tester engaged).
+
+## Full release artifact bundle verification (post-download)
+Directory: /Users/umbaconsultingengineers/UMBA-CODE-V1-release-artifacts/ci-50728204710/umba-release-artifacts
+gh run download 50728204710 -n umba-release-artifacts -> rc=0; 1.1G extracted.
+shasum -a 256 -c SHA256SUMS -> all 17 files OK (including macOS/Windows/Linux artifacts and
+  .sha256 sidecars).
+Both macOS sidecar files (DMG + ZIP lines) -> shasum -c OK.
+hdiutil verify UMBA-CODE-0.0.0-dev-macos-arm64.dmg -> checksum VALID.
+hdiutil verify UMBA-CODE-0.0.0-dev-macos-x64.dmg -> checksum VALID.
+file checks: macOS ZIPs contain UMBA CODE Dev.app (209 entries each); Linux AppImages static-pie
+  ELF 64-bit x86-64/ARM64; Linux deb files have debian-binary/control.tar.xz/data.tar.xz;
+  RPMs are RPM v3 packages; Linux tar.zst have 40 entries each; Windows zip 129 entries; Windows
+  tar.zst 130 entries; setup PE32+ GUI x86-64.
+Extracted macOS apps arm64 + x64: codesign -dv shows Signature=adhoc, TeamIdentifier=not set;
+  codesign --verify --deep --strict succeeds ad-hoc; xcrun stapler validate reports no ticket
+  stapled; spctl --assess reports rejected.
+Linux/Windows artifacts have no Authenticode/package signature.
+Full bundle file sizes (bytes):
+  74472615 macOS arm64 dmg; 73413025 macOS arm64 zip; 204 macOS arm64 sha256 sidecar
+  83785286 macOS x64 dmg; 82810892 macOS x64 zip; 200 macOS x64 sha256 sidecar
+  86153736 linux arm64 AppImage; 61819100 deb; 78236869 rpm; 77875718 tar.zst
+  88025592 linux x64 AppImage; 69079008 deb; 80685444 rpm; 80279123 tar.zst
+  83405824 windows setup.exe; 82381010 tar.zst; 110123378 zip
+  1809 SHA256SUMS

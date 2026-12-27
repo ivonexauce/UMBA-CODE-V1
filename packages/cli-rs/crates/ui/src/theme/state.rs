@@ -110,12 +110,12 @@ impl ThemeState {
             mode = lock.or(options.terminal).or_else(|| terminal_mode(palette)).unwrap_or(mode);
         }
         let catalog = Catalog::default();
-        let current = catalog.load("opencode", mode).expect("the built-in opencode theme loads");
+        let current = catalog.load("umba", mode).expect("the built-in umba theme loads");
         let mut state = Self {
             catalog,
             mode,
             lock,
-            active: options.name.filter(|name| !name.is_empty()).unwrap_or_else(|| "opencode".to_owned()),
+            active: options.name.filter(|name| !name.is_empty()).unwrap_or_else(|| "umba".to_owned()),
             terminal: options.terminal,
             palette,
             current,
@@ -235,15 +235,15 @@ impl ThemeState {
         self.reload();
     }
 
-    /// Custom theme discovery failed: TypeScript falls back to `opencode` without a toast.
+    /// Custom theme discovery failed: TypeScript falls back to `umba` without a toast.
     pub fn discovery_failed(&mut self) {
-        self.active = "opencode".to_owned();
+        self.active = "umba".to_owned();
         self.reload();
     }
 
     /// `cli.json` changed `theme.name`.
     pub fn config_name(&mut self, name: &str) {
-        self.active = if name.is_empty() { "opencode" } else { name }.to_owned();
+        self.active = if name.is_empty() { "umba" } else { name }.to_owned();
         self.refresh_palette();
         self.reload();
     }
@@ -304,18 +304,18 @@ impl ThemeState {
         }
     }
 
-    /// Loads the active theme, falling back to `opencode` with a [`ThemeError`] when it fails.
+    /// Loads the active theme, falling back to `umba` with a [`ThemeError`] when it fails.
     fn reload(&mut self) {
-        let name = if self.has(&self.active) { self.alias(&self.active).to_owned() } else { "opencode".to_owned() };
+        let name = if self.has(&self.active) { self.alias(&self.active).to_owned() } else { "umba".to_owned() };
         match self.catalog.load(&name, self.mode) {
             Ok(loaded) => self.current = loaded,
             Err(message) => {
                 self.error = Some(ThemeError { name, message });
-                self.active = "opencode".to_owned();
-                // If a custom `opencode` theme fails to load, fall back to the bundled one.
-                self.current = self.catalog.load("opencode", self.mode).unwrap_or_else(|message| {
-                    log::warn!("custom theme opencode: {message}; using the built-in opencode theme");
-                    Catalog::default().load("opencode", self.mode).expect("the built-in opencode theme loads")
+                self.active = "umba".to_owned();
+                // If a custom `umba` theme fails to load, fall back to the bundled one.
+                self.current = self.catalog.load("umba", self.mode).unwrap_or_else(|message| {
+                    log::warn!("custom theme umba: {message}; using the built-in umba theme");
+                    Catalog::default().load("umba", self.mode).expect("the built-in umba theme loads")
                 });
             }
         }
@@ -440,14 +440,14 @@ mod tests {
             (names.first().map(String::as_str), names.last().map(String::as_str)),
             (Some("aura"), Some("system"))
         );
-        assert_eq!(names.len(), 35);
+        assert_eq!(names.len(), 36);
         let opencode = names.iter().position(|name| name == "opencode");
         assert_eq!(names.get(opencode.unwrap() + 1).map(String::as_str), Some("opencode-classic"));
     }
 
     #[test]
     fn opencode2_reads_as_opencode_unless_a_custom_theme_takes_the_name() {
-        let builtin = ThemeState::new(options());
+        let builtin = ThemeState::new(ThemeStateOptions { name: Some("opencode".to_owned()), ..options() });
         let mut state = ThemeState::new(ThemeStateOptions { name: Some("opencode2".to_owned()), ..options() });
         assert_eq!(state.selected(), "opencode");
         assert_eq!(**state.theme(), **builtin.theme());
@@ -466,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn a_broken_custom_theme_falls_back_to_opencode_with_an_error() {
+    fn a_broken_custom_theme_falls_back_to_umba_with_an_error() {
         let mut state = ThemeState::new(ThemeStateOptions { name: Some("mine".to_owned()), ..options() });
         let broken = serde_json::json!({ "theme": { "primary": "missing" } });
         state
@@ -474,22 +474,33 @@ mod tests {
         let error = state.take_error().unwrap();
         assert_eq!(error.name, "mine");
         assert_eq!(error.message, "Color reference \"missing\" not found in defs or theme");
-        assert_eq!(state.selected(), "opencode");
+        assert_eq!(state.selected(), "umba");
+        assert_eq!(**state.theme(), **ThemeState::new(options()).theme());
         assert!(!state.has("notes"), "values that are not themes are dropped");
         assert!(state.take_error().is_none());
     }
 
     #[test]
-    fn a_broken_custom_opencode_falls_back_to_the_built_in_opencode() {
+    fn a_broken_custom_opencode_or_umba_falls_back_to_umba() {
         let builtin = ThemeState::new(options());
         let broken = serde_json::json!({ "base": {} });
-        for name in ["opencode", "mine", "system"] {
+        for name in ["opencode", "umba", "mine"] {
             let mut state = ThemeState::new(ThemeStateOptions { name: Some(name.to_owned()), ..options() });
             let mine = serde_json::json!({ "theme": { "primary": "missing" } });
-            state.custom_themes(IndexMap::from([("opencode".to_owned(), broken.clone()), ("mine".to_owned(), mine)]));
+            state.custom_themes(IndexMap::from([
+                ("opencode".to_owned(), broken.clone()),
+                ("umba".to_owned(), broken.clone()),
+                ("mine".to_owned(), mine),
+            ]));
+            assert_eq!(state.take_error().map(|error| error.name).as_deref(), Some(name), "{name}");
             assert_eq!(**state.theme(), **builtin.theme(), "{name}");
-            assert_eq!(state.selected(), "opencode", "{name}");
+            assert_eq!(state.selected(), "umba", "{name}");
         }
+        let mut state = ThemeState::new(ThemeStateOptions { name: Some("system".to_owned()), ..options() });
+        state.custom_themes(IndexMap::from([("umba".to_owned(), broken)]));
+        assert_eq!(state.take_error().map(|error| error.name).as_deref(), Some("system"));
+        assert_eq!(**state.theme(), **builtin.theme());
+        assert_eq!(state.selected(), "umba");
     }
 
     #[test]
@@ -513,25 +524,25 @@ mod tests {
     }
 
     #[test]
-    fn without_a_palette_system_is_opencode() {
+    fn without_a_palette_system_is_umba() {
         let state = ThemeState::new(ThemeStateOptions { name: Some("system".to_owned()), ..options() });
-        let opencode = ThemeState::new(options());
-        assert_eq!(**state.theme(), **opencode.theme());
+        let umba = ThemeState::new(options());
+        assert_eq!(**state.theme(), **umba.theme());
     }
 
     #[test]
-    fn empty_config_name_falls_back_to_opencode() {
-        let opencode = ThemeState::new(options());
+    fn empty_config_name_falls_back_to_umba() {
+        let umba = ThemeState::new(options());
         let mut state = ThemeState::new(ThemeStateOptions { name: Some(String::new()), ..options() });
-        assert_eq!(state.selected(), "opencode");
-        assert_eq!(**state.theme(), **opencode.theme());
+        assert_eq!(state.selected(), "umba");
+        assert_eq!(**state.theme(), **umba.theme());
 
         state.config_name("gruvbox");
         assert_eq!(state.selected(), "gruvbox");
-        assert_ne!(**state.theme(), **opencode.theme());
+        assert_ne!(**state.theme(), **umba.theme());
 
         state.config_name("");
-        assert_eq!(state.selected(), "opencode");
-        assert_eq!(**state.theme(), **opencode.theme());
+        assert_eq!(state.selected(), "umba");
+        assert_eq!(**state.theme(), **umba.theme());
     }
 }

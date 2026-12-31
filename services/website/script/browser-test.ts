@@ -116,17 +116,39 @@ async function main(): Promise<void> {
       await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" })
       await waitForText(page, "Build Anything. Think Beyond Code.")
       await screenshot(page, `${viewport.name}-home`)
-      expectText(page, "UMBA CODE")
+      await expectText(page, "UMBA CODE")
+      if (viewport.width < 1080) {
+        const menuToggle = page.locator(".menu-toggle")
+        await menuToggle.click()
+        await page.waitForTimeout(150)
+        if ((await menuToggle.getAttribute("aria-expanded")) !== "true") throw new Error("Mobile menu did not open")
+        if ((await menuToggle.getAttribute("aria-controls")) !== "mobile-navigation") throw new Error("Mobile menu controls attribute mismatch")
+        const mobileNav = page.locator("#mobile-navigation")
+        if (!(await mobileNav.isVisible())) throw new Error("Mobile navigation panel is not visible")
+        const mobileLinks = await mobileNav.locator("a").count()
+        if (mobileLinks < 9) throw new Error(`Expected at least 9 mobile navigation links, found ${mobileLinks}`)
+        await page.keyboard.press("Escape")
+        await page.waitForTimeout(150)
+        if ((await menuToggle.getAttribute("aria-expanded")) !== "false") throw new Error("Mobile menu did not close on Escape")
+      } else {
+        const primaryNav = page.locator('nav[aria-label="Primary"]')
+        if (!(await primaryNav.isVisible())) throw new Error("Desktop primary navigation is not visible")
+      }
 
       // ── 2. Download Centre ──
       await page.goto(`${baseUrl}/download`, { waitUntil: "networkidle" })
       await waitForText(page, "No public releases yet")
       await screenshot(page, `${viewport.name}-download`)
-      expectText(page, "zero releases and zero tags")
-      expectText(page, "View all releases on GitHub")
-      expectText(page, "Coming soon")
+      await expectText(page, "zero releases and zero tags")
+      await expectText(page, "View all releases on GitHub")
+      await expectText(page, "Coming soon")
+      await expectText(page, "Built in CI — public download not yet available.")
+      await expectText(page, "CI builds passed for macOS arm64/x64, Windows x64 and Linux x64/arm64")
+      const artifactLinks = await page.locator('a[href*="/actions/"], a[href*="artifacts"]').count()
+      if (artifactLinks > 0) throw new Error("Found a link to CI build artifacts in the zero-release state")
+      if ((await page.locator(".asset-table").count()) > 0) throw new Error("Unexpected installer table in the zero-release state")
       // Extension preview honest state.
-      expectText(page, "no Chrome extension package")
+      await expectText(page, "no Chrome extension package")
 
       // ── 3. Docs ──
       await page.goto(`${baseUrl}/docs`, { waitUntil: "networkidle" })

@@ -238,7 +238,7 @@ export const structuredData = {
       "@id": `${SITE_URL}/#software`,
       name: SITE_NAME,
       applicationCategory: "DeveloperApplication",
-      operatingSystem: "macOS, Windows, Linux (desktop build verified on macOS arm64 only)",
+      operatingSystem: "macOS, Windows, Linux (CI builds passed; public installers not yet published)",
       description: SITE_DESCRIPTION,
       url: `${SITE_URL}/download`,
       license: "https://opensource.org/license/mit",

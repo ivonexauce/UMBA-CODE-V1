@@ -233,7 +233,7 @@ describe("prerendered build output", () => {
     expect(sitemap).toContain('<?xml version="1.0" encoding="UTF-8"?>')
     expect(sitemap.match(/<url>/g)).toHaveLength(31)
     expect(sitemap).toContain("<loc>https://code.umbaconsulting.com/</loc>")
-    expect(sitemap).toContain("<lastmod>2026-12-20</lastmod>")
+    expect(sitemap).toContain("<lastmod>2026-12-26</lastmod>")
     expect(sitemap).not.toContain("<loc>https://code.umbaconsulting.com/account")
     expect(sitemap).not.toContain("<loc>https://code.umbaconsulting.com/console")
     expect(sitemap).not.toContain("404")

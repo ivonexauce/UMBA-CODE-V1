@@ -19,8 +19,8 @@ export interface DocSection {
   blocks: DocBlock[]
 }
 
-export const docsUpdated = "2026-12-20"
-export const docsUpdatedLabel = "20 December 2026"
+export const docsUpdated = "2026-12-26"
+export const docsUpdatedLabel = "26 December 2026"
 export const docsVersionLabel = "V1 development preview"
 
 const p = (text: string): DocBlock => ({ type: "paragraph", text })
@@ -47,7 +47,7 @@ export const docs: DocSection[] = [
       p("This documentation describes only behaviour that is present in the repository and verified to the extent recorded in [Known limitations](/docs/limitations). Where a feature is unavailable, unverified or operator-dependent, that is stated directly."),
       h("What ships in the repository"),
       table(["Area", "What it does", "Status"], [
-        ["Desktop app", "Native Rune desktop client (OpenCode Desktop, minimally rebranded) with UMBA Account and optional Docker/Kubernetes lifecycle plugins.", "macOS arm64 build and offscreen renders verified; signed installers unverified."],
+        ["Desktop app", "Native Rune desktop client (OpenCode Desktop, minimally rebranded) with UMBA Account and optional Docker/Kubernetes lifecycle plugins.", "CI builds passed for macOS arm64/x64, Windows x64 and Linux x64/arm64; macOS arm64 runtime and offscreen renders verified; no public installers published."],
         ["Engine and CLI", "OpenCode v2.6.1 coding engine, CLI/TUI/server/core, with the `umba` command name.", "Built and exercised in prior V1 verification."],
         ["UMBA Gateway", "Bun control plane for identity checks, tenant/workspace/project ownership, model authorization, provider management, sessions, files and Git.", "Gateway tests and local end-to-end checks verified."],
         ["Web console", "Self-hosted gateway console for account workflows, projects, sessions, keys and workspace providers.", "Retained companion interface; not the primary product UI."],
@@ -76,7 +76,7 @@ export const docs: DocSection[] = [
       h("Before you begin"),
       table(["Requirement", "Needed for", "Notes"], [
         ["Bun 1.4.x", "Repository scripts, gateway, tests", "The root package pins `bun@1.4.4`."],
-        ["Rust toolchain", "Native desktop app (Rune)", "Desktop compilation was exercised on macOS arm64 only."],
+        ["Rust toolchain", "Native desktop app (Rune)", "CI builds passed for macOS, Windows and Linux; local runtime verification exercised on macOS arm64."],
         ["Docker Compose", "Self-hosted gateway and BackAI stack", "Full-stack startup was not completed on the constrained verification host."],
         ["Node.js 20.19+ or 22.12+", "This website's Vite build", "Only needed if you are developing the website in `services/website`."],
       ]),
@@ -121,10 +121,12 @@ export const docs: DocSection[] = [
       p("The optional lifecycle plugin exposes read-only diagnostics plus allow-listed lifecycle actions. It does not mount the Docker socket or handle kubeconfig credentials directly. Production-like targets require typing an explicit `production` confirmation. Command allow-listing and tests are recorded in the repository's V1 Docker and Kubernetes lifecycle reports."),
       h("Platform status"),
       table(["Platform", "Build / render", "Signed installer", "Interactive QA"], [
-        ["macOS arm64", "Rune binary built; offscreen scenes rendered", "Not available", "Native OS dialogs not exercised"],
-        ["Windows", "Not built or tested on this host", "Not available", "Not executed"],
-        ["Linux desktop", "Not built or tested on this host", "Not available", "Not executed"],
+        ["macOS arm64", "CI build passed; local runtime and offscreen render verified", "Not available", "Native OS dialogs not exercised"],
+        ["macOS x64", "CI build passed", "Not available", "Not executed"],
+        ["Windows x64", "CI build passed", "Not available", "Not executed"],
+        ["Linux x64 / arm64", "CI builds passed", "Not available", "Not executed"],
       ]),
+      p("CI build artifacts are private, expiring workflow artifacts — not public downloads. No public installer is published yet."),
       note("Auto-update is disabled", "Upstream update hosts are rejected and production builds fail closed without an UMBA-owned signed feed and signing identity. No such feed exists in this repository, so keep updates under manual control."),
     ],
   },
@@ -639,7 +641,7 @@ export const docs: DocSection[] = [
       h("Release blockers"),
       ol([
         "**No signed installers or release feed.** No public releases, tags, signed macOS/Windows/Linux installers or OS keychain dialogs have been verified. Auto-updates stay disabled until a UMBA-signed feed and trust root exist.",
-        "**Native platform gaps.** The native desktop app was built and rendered offscreen on macOS arm64. Windows and Linux desktop builds and interactive clicks were not exercised.",
+        "**Native platform gaps.** CI builds passed for macOS arm64/x64, Windows x64 and Linux x64/arm64. Desktop runtime and offscreen rendering were exercised only on macOS arm64; Windows and Linux desktop UI flows and interactive clicks were not exercised. CI artifacts are not public installers.",
         "**BackAI readiness.** BackAI is Beta/pre-alpha with rough edges: no idempotency keys, missing standard rate-limit headers, boot migrations and incomplete workload modules. The pinned minimal stack keeps dev-oriented database credentials and has not been production-hardened.",
         "**Full deployment runtime.** A full Compose build/up, production TLS/reverse proxy, backup/restore drills, WAF and monitoring were not completed.",
         "**Single-instance gateway.** SQLite registry plus local engines on one volume; no multi-replica clustering. Rate limits are per process, and audit/metrics stay local with no shipping or alerting configured.",

@@ -3,8 +3,8 @@ export const SITE_NAME = "UMBA CODE"
 export const SITE_TAGLINE = "Build Anything. Think Beyond Code."
 export const SITE_DESCRIPTION =
   "UMBA CODE brings AI-powered development, intelligent agents and modern developer tools into one unified workspace."
-export const SITE_UPDATED = "2026-12-20"
-export const SITE_UPDATED_LABEL = "20 December 2026"
+export const SITE_UPDATED = "2026-12-26"
+export const SITE_UPDATED_LABEL = "26 December 2026"
 
 export const REPO_URL = "https://github.com/ivonexauce/UMBA-CODE-V1"
 export const RELEASES_URL = `${REPO_URL}/releases`

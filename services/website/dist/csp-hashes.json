@@ -1,6 +1,6 @@
 {
-  "csp": "default-src 'self'; script-src 'self' 'sha256-TfUL0tPpi6CjnJ+mWT48RFqx3K1jbB0v/07i68dBpGM='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  "csp": "default-src 'self'; script-src 'self' 'sha256-rGjE8QeHN8NTg4Ecm79LL2VQQjjN4MJcdF9Sr4z/J7g='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   "scriptHashes": [
-    "sha256-TfUL0tPpi6CjnJ+mWT48RFqx3K1jbB0v/07i68dBpGM="
+    "sha256-rGjE8QeHN8NTg4Ecm79LL2VQQjjN4MJcdF9Sr4z/J7g="
   ]
 }
